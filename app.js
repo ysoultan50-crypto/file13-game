@@ -7,6 +7,30 @@ const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storage:window.localStorage,
 const app=document.getElementById("app");
 const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false,cardCase:null};
 const say=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)};
+// ---------- الأصوات (WebAudio، من غير أي ملفات) ----------
+const SFX=(()=>{let ac=null;
+ const ctx=()=>{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;try{ac=new C()}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
+ const tone=(f,dur,type,gain,when,slideTo)=>{const a=ctx();if(!a)return;const t=a.currentTime+(when||0);const o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(gain||.06,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.03)};
+ return {
+  unlock(){ctx()},
+  tap(){tone(520,.05,'triangle',.045)},
+  vote(){tone(360,.07,'square',.04);tone(560,.1,'triangle',.04,.05)},
+  clue(){[660,880,1170].forEach((f,i)=>tone(f,.16,'sine',.055,i*.07))},
+  out(){tone(190,.45,'sawtooth',.07,0,95);tone(120,.55,'sine',.06,.05,62)},
+  win(){[523,659,784,1047].forEach((f,i)=>tone(f,.3,'sine',.055,i*.1))},
+  lose(){[392,311,262].forEach((f,i)=>tone(f,.34,'sine',.055,i*.13))}
+ }})();
+let sfxArmed=false;
+const armSfx=()=>{if(sfxArmed)return;sfxArmed=true;SFX.unlock();document.removeEventListener('pointerdown',armSfx,true);document.removeEventListener('touchstart',armSfx,true)};
+document.addEventListener('pointerdown',armSfx,true);document.addEventListener('touchstart',armSfx,true);
+let sfxState=null;
+function sfxWatch(p){
+ if(!sfxState){sfxState={clues:(p.clues||[]).length,phase:p.phase,out:p.lastOut||null};return}
+ if((p.clues||[]).length>sfxState.clues)SFX.clue();
+ if(p.phase==="result"&&sfxState.phase!=="result"&&p.lastOut)SFX.out();
+ if(p.phase==="end"&&sfxState.phase!=="end"){if(p.end&&p.end.win==="innocent")SFX.win();else SFX.lose()}
+ sfxState={clues:(p.clues||[]).length,phase:p.phase,out:p.lastOut||null};
+}
 const MAXP=20, MINP=4;
 document.title=GAME_NAME;
 const bgEl=document.createElement('div');bgEl.id='bg';bgEl.innerHTML='<div class="sky"></div><div class="skyline"></div><div class="fog f1"></div><div class="fog f2"></div><div class="rain"></div><div class="vig"></div>';document.body.prepend(bgEl);document.body.dataset.scene='noir';
@@ -31,7 +55,7 @@ async function refresh(force){
  if(!S.code)return;
  const [r,p]=await Promise.all([sb.from("rooms").select("*").eq("code",S.code).maybeSingle(),sb.from("players").select("*").eq("room",S.code).order("id")]);
  if(!r.data||r.data.status==="closed"){if(S.room||force||r.data){say("الغرفة اتقفلت")}S.code="";localStorage.removeItem("f13room");S.room=null;S.card=null;S.truth=null;S.votes=[];S.myVote=null;S.players=[];draw();return}
- S.room=r.data;S.players=p.data||[];
+ S.room=r.data;S.players=p.data||[];sfxWatch(pub());
  if(!S.players.find(x=>x.uid===S.uid)){S.code="";S.room=null;localStorage.removeItem("f13room");draw();return}
  if(S.room.status!=="lobby"){
   if(!S.card||S.cardCase!==(pub().caseAt||0)){const c=await sb.from("cards").select("card").eq("room",S.code).eq("player_uid",S.uid).limit(1);S.card=c.data&&c.data[0]?c.data[0].card:null;if(S.card){S.cardCase=pub().caseAt||0;S.showCard=false}}
@@ -119,7 +143,7 @@ const A={
   await A.upd({phase:"play",clues:cl,nclues:cl.length,round:first?0:(p.round||0)+1,tie:false,lastOut:null,noElim:false,lastRole:""})
  },
  async openVote(){if(!isHost())return;if(pub().phase==="vote")return;await A.upd({phase:"vote",voteRound:(pub().voteRound||0)+1,tie:false,revote:false,lastOut:null,noElim:false,lastRole:"",newClue:false})},
- async vote(t){const p=pub();if(!el(p).includes(S.uid))return;const r=await sb.from("votes").upsert({room:S.code,round:p.voteRound,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"});if(r.error)return say(r.error.message);S.myVote=t;draw()},
+ async vote(t){const p=pub();if(!el(p).includes(S.uid))return;const r=await sb.from("votes").upsert({room:S.code,round:p.voteRound,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"});if(r.error)return say(r.error.message);S.myVote=t;SFX.vote();draw()},
  // ---------- الفرز ----------
  async tally(){
   if(!isHost())return;
@@ -154,6 +178,7 @@ const A={
 };
 function el(p){const al=alive(p);return al.length===2?(p.out||[]).filter(u=>(p.outRoles||{})[u]!=='مافيوزي'):al}
 window.F13=A;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.classList.contains('novoice'))SFX.tap()},true);
 function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):`<button class="btn alt" id="exitbtn" onclick="F13.leave()">🚪 خروج للقائمة</button>`;return ex+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div><h2>${t}</h2>`}
 function myCard(){
  if(!S.card)return"";
