@@ -5,7 +5,7 @@ const SCENES={noir:{m:""},hotel:{m:"🌙 ليلة مطيرة في الفندق. 
 const SB_URL="https://yqoavxrpgeiucihdfqyn.supabase.co", SB_KEY="sb_publishable_Rtr67gV03a59Q4LQ5CAB0A_Lw8xKrm8";
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true}});
 const app=document.getElementById("app");
-const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false};
+const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false,cardCase:null};
 const say=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)};
 const MAXP=20, MINP=4;
 document.title=GAME_NAME;
@@ -33,14 +33,14 @@ async function refresh(force){
  S.room=r.data;S.players=p.data||[];
  if(!S.players.find(x=>x.uid===S.uid)){S.code="";S.room=null;localStorage.removeItem("f13room");draw();return}
  if(S.room.status!=="lobby"){
-  if(!S.card){const c=await sb.from("cards").select("card").eq("room",S.code).eq("player_uid",S.uid).maybeSingle();S.card=c.data?c.data.card:null}
+  if(!S.card||S.cardCase!==(pub().caseAt||0)){const c=await sb.from("cards").select("card").eq("room",S.code).eq("player_uid",S.uid).limit(1);S.card=c.data&&c.data[0]?c.data[0].card:null;if(S.card){S.cardCase=pub().caseAt||0;S.showCard=false}}
   if(isHost()&&!S.truth){const t=await sb.from("secrets").select("truth").eq("room",S.code).maybeSingle();S.truth=t.data?t.data.truth:null}
   const ph=pub().phase;
   if(ph==="vote"){
    if(isHost()){const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().voteRound);S.votes=v.data||[]}
    else{const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().voteRound).eq("voter_uid",S.uid).maybeSingle();S.myVote=v.data?v.data.target_uid:null}
   }else{S.myVote=null;S.votes=[]}
- }
+ }else if(S.card||S.cardCase){S.card=null;S.cardCase=null;S.showCard=false}
  const sig=JSON.stringify([S.room,S.players.map(x=>x.uid),S.card?1:0,S.truth?1:0,S.votes.length,S.myVote]);
  if(sig!==lastSig){lastSig=sig;draw()}
 }
@@ -68,7 +68,7 @@ const A={
   S.code=code;localStorage.setItem("f13room",code);sub();refresh(true)},
  async exitRoom(){if(!isHost())return;if(!S.confirmExit){S.confirmExit=true;draw();return}S.confirmExit=false;const r=await sb.from("rooms").update({status:"closed"}).eq("code",S.code);if(r.error)return say(r.error.message);A.leave()},
  cancelExit(){S.confirmExit=false;draw()},
- leave(){S.code="";S.room=null;S.card=null;S.truth=null;S.myVote=null;localStorage.removeItem("f13room");draw()},
+ leave(){S.code="";S.room=null;S.card=null;S.cardCase=null;S.truth=null;S.myVote=null;localStorage.removeItem("f13room");draw()},
  async setLevel(v){const r=await sb.from("rooms").update({pub:{...pub(),level:v}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
  async setMafia(n){const r=await sb.from("rooms").update({pub:{...pub(),mafia:n}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
  async setKnow(v){const r=await sb.from("rooms").update({pub:{...pub(),mafiaKnow:v}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
@@ -86,11 +86,19 @@ const A={
   await sb.from("cards").delete().eq("room",S.code);await sb.from("secrets").delete().eq("room",S.code);await sb.from("votes").delete().eq("room",S.code);
   const rows=S.players.map((p,i)=>{const c=g.cards[i];const k={role:c.role,goal:c.goal};if(c.how)k.how=c.how;if(c.partner)k.partner=c.partner;return {room:S.code,player_uid:p.uid,card:k}});
   let e=(await sb.from("cards").insert(rows)).error;
-  if(e&&/duplicate key/i.test(e.message)){ // بطاقات القضية القديمة لسه موجودة: نكتب فوقها بدل ما نضيف
-   e=null;
-   for(const r of rows){const u=await sb.from("cards").update({card:r.card}).eq("room",S.code).eq("player_uid",r.player_uid);if(u.error){e=u.error;break}}
+  if(e){ // الصفوف القديمة لسه موجودة: نكتب فوقها بدل ما نضيف
+   e=(await sb.from("cards").upsert(rows)).error;
+   if(e){e=null;
+    for(const r of rows){const u=await sb.from("cards").update({card:r.card}).eq("room",S.code).eq("player_uid",r.player_uid);if(u.error){e=u.error;break}}
+   }
   }
   if(e)return say(e.message);
+  {const mine=(await sb.from("cards").select("card").eq("room",S.code).eq("player_uid",S.uid).limit(1)).data; // تأكيد إن بطاقة صاحب الغرفة وصلت
+   if(!mine||!mine[0]){const r2=rows.find(x=>x.player_uid===S.uid);
+    if(r2){const i2=await sb.from("cards").insert([r2]);
+     if(i2.error){const u2=await sb.from("cards").update({card:r2.card}).eq("room",S.code).eq("player_uid",S.uid);if(u2.error)return say(u2.error.message)}
+    }
+   }}
   const mu=g.mafia.map(i=>S.players[i].uid);
   const roles=S.players.map((p,i)=>({uid:p.uid,name:p.name,role:g.cards[i].role,job:g.profiles[i].job,motive:g.profiles[i].motive}));
   const profiles={};S.players.forEach((p,i)=>{profiles[p.uid]={job:g.profiles[i].job,motive:g.profiles[i].motive}});
@@ -99,7 +107,7 @@ const A={
   if(e&&/duplicate key/i.test(e.message)){e=(await sb.from("secrets").update({truth}).eq("room",S.code)).error}
   if(e)return say(e.message);
   const pb={phase:"play",crime:g.crime,crimeName:g.crimeName,title:g.title,place:g.place,opening:g.opening,setting:g.setting,level:lvl,mafia:mf,mafiaKnow:know,profiles,
-   clues:[{type:g.clues[0].type,title:g.clues[0].title,text:g.clues[0].text}],nclues:1,total:g.clues.length,round:0,out:[],voteRound:0,suspects:S.players.map(p=>p.uid),tie:false,lastOut:null,noElim:false};
+   clues:[{type:g.clues[0].type,title:g.clues[0].title,text:g.clues[0].text}],nclues:1,total:g.clues.length,round:0,caseAt:Date.now(),out:[],voteRound:0,suspects:S.players.map(p=>p.uid),tie:false,lastOut:null,noElim:false};
   e=(await sb.from("rooms").update({status:"play",pub:pb}).eq("code",S.code)).error;if(e)return say(e.message);
   S.card=null;S.truth=null;S.votes=[];S.myVote=null;S.showCard=false;refresh(true)},
  // ---------- الكشف عن دليل ----------
@@ -145,7 +153,7 @@ const A={
 };
 function el(p){const al=alive(p);return al.length===2?(p.out||[]).filter(u=>(p.outRoles||{})[u]!=='مافيوزي'):al}
 window.F13=A;
-function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):"";return ex+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div><h2>${t}</h2>`}
+function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):`<button class="btn alt" id="exitbtn" onclick="F13.leave()">🚪 خروج للقائمة</button>`;return ex+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div><h2>${t}</h2>`}
 function myCard(){
  if(!S.card)return"";
  const m=S.card.role==='مافيوزي';
