@@ -1,10 +1,15 @@
 (function(){
+const GAME_NAME="الجاني بينكم"; // اسم اللعبة: غيّره من هنا فقط
+const GAME_TAG="كل شخص لديه قصة، لكن أحدهم يخفي الحقيقة.";
+const SCENES={noir:{m:""},hotel:{m:"🌙 ليلة مطيرة في الفندق. الأسانسير واقف، والممرات هادية بشكل مريب."},museum:{m:"🏛️ قاعات المتحف مضلمة، وخطوات الحراس بتتردد بين التماثيل."},company:{m:"🏢 الأدوار فاضية بعد منتصف الليل، وضوء الشاشات هو الوحيد الصاحي."},ship:{m:"🚢 النيل ساكن، والسفينة بتتهز ببطء، وكل واحد فيها عنده سبب يخاف."},hospital:{m:"🏥 ممرات المستشفى بيضا وباردة، وصوت الأجهزة بيكسر الصمت."},train:{m:"🚆 القطار ماشي في الضلمة، والعربات بتهتز، ومفيش مكان تهرب منه."},mansion:{m:"🏚️ القصر القديم بيزيق، والرياح بتخبط في الشبابيك، والضوء الوحيد في المكتبة."}};
 const SB_URL="https://yqoavxrpgeiucihdfqyn.supabase.co", SB_KEY="sb_publishable_Rtr67gV03a59Q4LQ5CAB0A_Lw8xKrm8";
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true}});
 const app=document.getElementById("app");
 const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,showCard:false,showSecret:false,showProf:false};
 const say=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)};
 const MAXP=20;
+document.title=GAME_NAME;
+const bgEl=document.createElement('div');bgEl.id='bg';bgEl.innerHTML='<div class="sky"></div><div class="skyline"></div><div class="fog f1"></div><div class="fog f2"></div><div class="rain"></div><div class="vig"></div>';document.body.prepend(bgEl);document.body.dataset.scene='noir';
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const isBoss=()=>S.room&&S.room.boss_uid===S.uid, isHost=()=>S.room&&S.room.host_uid===S.uid;
 const pname=u=>{const p=S.players.find(x=>x.uid===u);return p?p.name:"؟"};
@@ -61,15 +66,16 @@ const A={
   const mf=(pub().mafia===2&&S.players.length>=7)?2:1;
   const ps=S.players, bi=Math.floor(Math.random()*ps.length), boss=ps[bi];
   const sus=ps.filter((_,i)=>i!==bi);
-  const g=generateCase(sus.map(p=>({name:p.name,female:p.female})),0,{mafia:mf});
+  const g=generateCase(sus.map(p=>({name:p.name,female:p.female})),0,{mafia:mf,level:pub().level||'medium'});
   await sb.from("cards").delete().eq("room",S.code);await sb.from("secrets").delete().eq("room",S.code);
   const rows=sus.map((p,i)=>({room:S.code,player_uid:p.uid,card:{...g.cards[i],...g.profiles[i]}}));
   let e=(await sb.from("cards").insert(rows)).error;if(e)return say(e.message);
   const mu=g.mafia.map(i=>sus[i].uid);
   e=(await sb.from("secrets").insert({room:S.code,truth:{...g.truth,clues:g.clues,culprit_uid:sus[g.culprit].uid,profiles:sus.map((p,i)=>({uid:p.uid,name:p.name,...g.profiles[i],role:g.cards[i].role})),mafia_uids:mu,roles:sus.map((p,i)=>({uid:p.uid,name:p.name,role:g.cards[i].role,job:g.profiles[i].job}))}})).error;if(e)return say(e.message);
-  const pb={phase:"cards",title:g.title,place:g.place,opening:g.opening,bossName:boss.name,nclues:0,total:g.clues.length,round:0,out:[],suspects:sus.map(p=>p.uid),voteRound:0,mafia:mf};
+  const pb={phase:"cards",title:g.title,place:g.place,opening:g.opening,bossName:boss.name,nclues:0,total:g.clues.length,round:0,out:[],suspects:sus.map(p=>p.uid),voteRound:0,mafia:mf,level:pub().level||'medium',setting:g.setting};
   e=(await sb.from("rooms").update({boss_uid:boss.uid,status:"play",pub:pb}).eq("code",S.code)).error;if(e)return say(e.message);
   S.card=null;S.truth=null;refresh(true)},
+ async setLevel(v){const r=await sb.from("rooms").update({pub:{...pub(),level:v}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
  async setMafia(n){const r=await sb.from("rooms").update({pub:{...pub(),mafia:n}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
  async upd(patch){const pb={...pub(),...patch};const r=await sb.from("rooms").update({pub:pb}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
  begin(){A.upd({phase:"play",nclues:1,round:0})},
@@ -94,21 +100,22 @@ const A={
 };
 window.F13=A;
 function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):"";return ex+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}</div><h2>${t}</h2>`}
-function cardHTML(k){return `<div class="card ${k.role==='مافيوزي'?'secret':''}"><b class="big">${k.role==='مافيوزي'?'😈 إنت المافيوزي':'🕵️ إنت بريء'}</b><br><b>الوظيفة:</b> ${esc(k.job)}<br><b>الشخصية:</b> ${esc(k.trait)}<br><b>العلاقات:</b> ${esc(k.relation)}<br><b>دافعك الممكن:</b> ${esc(k.motive)}<br><b>سرك الشخصي:</b> ${esc(k.secret)}<br><b>اللي تعرفه:</b> ${esc(k.knows)}<br><b>هدفك:</b> ${esc(k.goal)}</div>`}
+function cardHTML(k){return `<div class="card ${k.role==='مافيوزي'?'secret':''}"><b class="big">${k.role==='مافيوزي'?'😈 إنت المافيوزي':'🕵️ إنت بريء'}</b><br><b>الوظيفة:</b> ${esc(k.job)}<br><b>دافعك الممكن:</b> ${esc(k.motive)}<br><b>اللي تعرفه:</b> ${esc(k.knows)}<br><b>هدفك:</b> ${esc(k.goal)}</div>`}
 function cluesHTML(p){if(!isBoss()||!S.truth)return"";return S.truth.clues.slice(0,p.nclues||0).map((k,j)=>`<div class="card clue"><div class="tag">الدليل ${j+1} · ${esc(k.type)}</div><b>${esc(k.title)}</b><br>${esc(k.text)}</div>`).reverse().join("")}
 function alive(p){return (p.suspects||[]).filter(u=>!(p.out||[]).includes(u))}
 function draw(){
  if(S.err){app.innerHTML=`<h2>خطأ</h2><div class="card warn">${esc(S.err)}</div>`;return}
  if(!S.uid){app.innerHTML=`<div class="center hint">جاري الاتصال...</div>`;return}
  if(!S.code||!S.room){
-  app.innerHTML=`<h1>🗂️ الملف 13</h1><div class="tag">كل شخص لديه قصة، لكن أحدهم يخفي الحقيقة.</div>
+  document.body.dataset.scene='noir';
+  app.innerHTML=`<h1>🗂️ ${esc(GAME_NAME)}</h1><div class="tag">${esc(GAME_TAG)}</div>
 <div class="card"><div class="row"><input type="text" id="nm" placeholder="اسمك" value="${esc(S.name)}" oninput="F13.setName(this.value)"><select onchange="F13.setG(this.value)" style="max-width:90px;padding:12px;border-radius:10px;background:#10131a;color:#e9e6df;border:1px solid #333c52"><option value="m" ${S.female?'':'selected'}>ذكر</option><option value="f" ${S.female?'selected':''}>أنثى</option></select></div></div>
 <button class="btn" onclick="F13.create()">🕵️ إنشاء غرفة جديدة</button>
 <div class="card"><input type="text" id="code" placeholder="كود الغرفة (4 حروف)" maxlength="4" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:6px"><button class="btn alt" onclick="F13.join()">دخول الغرفة</button></div>`;return}
  const p=pub();let h="";
  if(S.room.status==="lobby"){
   h=head("👥 اللوبي")+`<div class="card big center">كود الغرفة<br><b style="font-size:42px;letter-spacing:8px;color:#f2c14e">${esc(S.code)}</b><div class="hint">صحابك يفتحوا نفس الرابط ويدخلوا بالكود</div></div>
-<div class="card">${S.players.map(x=>`<div>${x.uid===S.room.host_uid?'👑 ':'🙂 '}${esc(x.name)}</div>`).join("")}</div><div class="hint">${S.players.length} لاعب (من 4 ل 20). المافيا بوس بيتختار عشوائي لما صاحب الغرفة يبدأ.</div>`+(isHost()?`<div class="card">عدد المافيوزي: <button class="btn ${pub().mafia===2?'alt':''}" onclick="F13.setMafia(1)">1</button><button class="btn ${pub().mafia===2?'':'alt'}" ${S.players.length<7?'disabled':''} onclick="F13.setMafia(2)">2 (من 7 لاعبين)</button></div>`:`<div class="hint center">عدد المافيوزي: ${pub().mafia===2?2:1}</div>`)+(isHost()?`<button class="btn red" ${S.players.length<4||S.players.length>MAXP?'disabled':''} onclick="F13.start()">ابدأ القضية 🔎</button>`:'<div class="hint center">مستنيين صاحب الغرفة يبدأ...</div>')+`<button class="btn alt" onclick="F13.leave()">خروج</button>`
+<div class="card">${S.players.map(x=>`<div>${x.uid===S.room.host_uid?'👑 ':'🙂 '}${esc(x.name)}</div>`).join("")}</div><div class="hint">${S.players.length} لاعب (من 4 ل 20). المافيا بوس بيتختار عشوائي لما صاحب الغرفة يبدأ.</div>`+(isHost()?`<div class="card">عدد المافيوزي: <button class="btn ${pub().mafia===2?'alt':''}" onclick="F13.setMafia(1)">1</button><button class="btn ${pub().mafia===2?'':'alt'}" ${S.players.length<7?'disabled':''} onclick="F13.setMafia(2)">2 (من 7 لاعبين)</button></div>`:`<div class="hint center">عدد المافيوزي: ${pub().mafia===2?2:1}</div>`)+(isHost()?`<div class="card">مستوى الصعوبة:<div class="row">${[['easy','سهل'],['medium','متوسط'],['hard','صعب']].map(x=>`<button class="btn ${(pub().level||'medium')===x[0]?'':'alt'}" onclick="F13.setLevel('${x[0]}')">${x[1]}</button>`).join('')}</div><div class="hint">سهل: أدلة أوضح. صعب: أدلة بتشير لناس كتير والتشويش أكتر (بس الحل ليه دايمًا إجابة واحدة).</div></div>`:`<div class="hint center">الصعوبة: ${({easy:'سهل',medium:'متوسط',hard:'صعب'})[pub().level||'medium']}</div>`)+(isHost()?`<button class="btn red" ${S.players.length<4||S.players.length>MAXP?'disabled':''} onclick="F13.start()">ابدأ القضية 🔎</button>`:'<div class="hint center">مستنيين صاحب الغرفة يبدأ...</div>')+`<button class="btn alt" onclick="F13.leave()">خروج</button>`
  }else if(p.phase==="cards"){
   h=head(esc(p.title))+`<div class="card">👑 <b>المافيا بوس:</b> ${esc(p.bossName)}</div>`;
   if(isBoss()){h+=`<div class="card secret"><b>إنت المافيا بوس.</b> إنت اللي بتقرأ القصة والأدلة بصوت عالٍ وبتدير التصويت. استنى كل اللاعبين يشوفوا بطاقاتهم.</div>`+bossFile()+`<button class="btn red" onclick="F13.begin()">▶️ ابدأ القضية واكشف الدليل الأول</button>`}
@@ -128,6 +135,7 @@ function draw(){
  }else if(p.phase==="end"){
   const e=p.end;h=head(e.win==="innocent"?"🎉 فاز الأبرياء":"😈 فاز المافيوزي")+`<div class="card"><b>الجاني:</b> ${esc(e.truth.culprit)}<br><b>الكيف:</b> ${esc(e.truth.how)}<br><b>الدافع:</b> ${esc(e.truth.why)}<br><b>التوقيت:</b> ${esc(e.truth.timeline)}</div><div class="card"><b>تفسير الأدلة</b><br>${e.truth.explain.map((x,i)=>`${i+1}. ${esc(x)}`).join("<br><br>")}</div><div class="card"><b>التويست:</b> ${esc(e.truth.twist)}</div><h3>الأدوار والأسرار</h3><div class="card">${e.roles.map(r=>`<b>${esc(r.name)}</b> (${esc(r.job)}) - ${r.role==='مافيوزي'?'😈 مافيوزي':'بريء'}`).join("<hr>")}</div>`+(isHost()?`<button class="btn red" onclick="F13.again()">🔁 قضية جديدة بنفس اللاعبين</button>`:'<div class="hint center">صاحب الغرفة يقدر يبدأ قضية جديدة.</div>')+`<button class="btn alt" onclick="F13.leave()">خروج</button>`
  }
+ {const sc=SCENES[p.setting]?p.setting:'noir';document.body.dataset.scene=(S.room&&S.room.status!=='lobby')?sc:'noir';const md=(SCENES[sc]||{}).m;if(md&&S.room&&S.room.status!=='lobby'&&p.phase!=='end')h=h.replace('</h2>','</h2><div class="mood">'+md+'</div>')}
  app.innerHTML=h;
 }
 function bossFile(){const t=S.truth;if(!t)return"";return `<button class="btn alt" onclick="F13.toggle('showSecret')">🕴️ ${S.showSecret?'إخفاء':'إظهار'} ملف مافيا بوس السري</button>`+(S.showSecret?`<div class="card secret"><b>الجاني:</b> ${esc(t.culprit)}<br><b>كل الأدلة مقدمًا:</b><br>${t.clues.map((c,i)=>`${i+1}. ${esc(c.title)}: ${esc(c.text)}`).join("<br>")}<br><b>الكيف:</b> ${esc(t.how)}<br><b>الدافع:</b> ${esc(t.why)}<br><b>التوقيت:</b> ${esc(t.timeline)}</div><div class="card"><b>دوافع وملفات الكل:</b><br>${(t.profiles||[]).map(x=>`<b>${esc(x.name)}</b> (${esc(x.job)})${x.role==='مافيوزي'?' 😈':''}: ${esc(x.motive)}`).join('<br>')}</div><div class="card"><b>تفسير الأدلة:</b><br>${t.explain.map((x,i)=>`${i+1}. ${esc(x)}`).join("<br><br>")}</div><div class="card"><b>التويست:</b> ${esc(t.twist)}</div>`:"")}
