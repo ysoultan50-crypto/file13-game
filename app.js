@@ -8,20 +8,44 @@ const app=document.getElementById("app");
 const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false,cardCase:null};
 const say=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)};
 // ---------- الأصوات (WebAudio، من غير أي ملفات) ----------
-const SFX=(()=>{let ac=null;
+const SFX=(()=>{let ac=null,noiseBuf=null;
+ let amb={type:null,nodes:null,gain:null,base:.03},wantAmb=null;
  const ctx=()=>{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;try{ac=new C()}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
  const tone=(f,dur,type,gain,when,slideTo)=>{const a=ctx();if(!a)return;const t=a.currentTime+(when||0);const o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(gain||.06,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.03)};
+ const PRESET={theft:{bp:820,drone:110,lfo:.08},blackmail:{bp:600,drone:98,lfo:.12},sabotage:{bp:1250,drone:140,lfo:.2},horror:{bp:400,drone:70,lfo:.05},murder:{bp:500,drone:82,lfo:.07},noir:{bp:700,drone:96,lfo:.06}};
+ const noise=()=>{const a=ctx();if(!a)return null;if(!noiseBuf){noiseBuf=a.createBuffer(1,a.sampleRate*2,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}return noiseBuf};
+ const stopAmb=()=>{if(!amb.nodes)return;const a=ctx();if(a&&amb.gain){amb.gain.gain.cancelScheduledValues(a.currentTime);amb.gain.gain.setTargetAtTime(.0001,a.currentTime,.15)}const nd=amb.nodes;setTimeout(()=>{nd.forEach(n=>{try{n.stop&&n.stop()}catch(e){}try{n.disconnect&&n.disconnect()}catch(e){}})},600);amb.nodes=null;amb.gain=null;amb.type=null};
+ const startAmb=()=>{const a=ctx();if(!a||!wantAmb)return;if(amb.type===wantAmb)return;stopAmb();
+  const pr=PRESET[wantAmb]||PRESET.noir;
+  const g=a.createGain();g.gain.setValueAtTime(.0001,a.currentTime);g.gain.setTargetAtTime(amb.base,a.currentTime,1.2);g.connect(a.destination);
+  const src=a.createBufferSource();src.buffer=noise();src.loop=true;
+  const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=pr.bp;bp.Q.value=.8;
+  const ng=a.createGain();ng.gain.value=.55;
+  src.connect(bp);bp.connect(ng);ng.connect(g);
+  const dr=a.createOscillator();dr.type='sine';dr.frequency.value=pr.drone;
+  const dg=a.createGain();dg.gain.value=.35;
+  dr.connect(dg);dg.connect(g);
+  const lfo=a.createOscillator();lfo.type='sine';lfo.frequency.value=pr.lfo;
+  const lg=a.createGain();lg.gain.value=.18;
+  lfo.connect(lg);lg.connect(dg.gain);
+  src.start();dr.start();lfo.start();
+  amb={type:wantAmb,nodes:[src,dr,lfo],gain:g,base:.03};
+ };
  return {
   unlock(){ctx()},
   tap(){tone(520,.05,'triangle',.045)},
   vote(){tone(360,.07,'square',.04);tone(560,.1,'triangle',.04,.05)},
   clue(){[660,880,1170].forEach((f,i)=>tone(f,.16,'sine',.055,i*.07))},
-  out(){tone(190,.45,'sawtooth',.07,0,95);tone(120,.55,'sine',.06,.05,62)},
+  out(){ if(amb.gain&&ac){const g=amb.gain.gain;g.cancelScheduledValues(ac.currentTime);g.setTargetAtTime(.003,ac.currentTime,.08);g.setTargetAtTime(amb.base,ac.currentTime+1.3,1.0)}
+   tone(190,.45,'sawtooth',.07,0,95);tone(120,.55,'sine',.06,.05,62)},
   win(){[523,659,784,1047].forEach((f,i)=>tone(f,.3,'sine',.055,i*.1))},
-  lose(){[392,311,262].forEach((f,i)=>tone(f,.34,'sine',.055,i*.13))}
+  lose(){[392,311,262].forEach((f,i)=>tone(f,.34,'sine',.055,i*.13))},
+  amb(t){wantAmb=t||'noir';startAmb()},
+  ambStop(){wantAmb=null;stopAmb()},
+  resumeAmb(){if(wantAmb)startAmb()}
  }})();
 let sfxArmed=false;
-const armSfx=()=>{if(sfxArmed)return;sfxArmed=true;SFX.unlock();document.removeEventListener('pointerdown',armSfx,true);document.removeEventListener('touchstart',armSfx,true)};
+const armSfx=()=>{if(sfxArmed)return;sfxArmed=true;SFX.unlock();SFX.resumeAmb();document.removeEventListener('pointerdown',armSfx,true);document.removeEventListener('touchstart',armSfx,true)};
 document.addEventListener('pointerdown',armSfx,true);document.addEventListener('touchstart',armSfx,true);
 let sfxState=null;
 function sfxWatch(p){
@@ -30,7 +54,9 @@ function sfxWatch(p){
  if(p.phase==="result"&&sfxState.phase!=="result"&&p.lastOut)SFX.out();
  if(p.phase==="end"&&sfxState.phase!=="end"){if(p.end&&p.end.win==="innocent")SFX.win();else SFX.lose()}
  sfxState={clues:(p.clues||[]).length,phase:p.phase,out:p.lastOut||null};
+ ambWatch(p);
 }
+function ambWatch(p){const on=(S.room&&S.room.status!=="lobby"&&p.phase!=="end"&&p.crime);if(on)SFX.amb(p.crime);else SFX.ambStop()}
 const MAXP=20, MINP=4;
 document.title=GAME_NAME;
 const bgEl=document.createElement('div');bgEl.id='bg';bgEl.innerHTML='<div class="sky"></div><div class="skyline"></div><div class="fog f1"></div><div class="fog f2"></div><div class="rain"></div><div class="vig"></div>';document.body.prepend(bgEl);document.body.dataset.scene='noir';
