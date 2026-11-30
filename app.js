@@ -146,6 +146,7 @@ function profilesHTML(p){
  const pr=p.profiles||{};
  return `<h3>الملفات المكشوفة للكل</h3><div class="card">${S.players.filter(x=>(p.suspects||[]).includes(x.uid)).map(x=>{const q=pr[x.uid]||{};const outd=(p.out||[]).includes(x.uid);return `<div class="prof"><b>${esc(x.name)}</b>${outd?' <span class="hint">(خرج)</span>':''}<br><span class="hint">الوظيفة:</span> ${esc(q.job||'')}<br><span class="hint">سبب الشك:</span> ${esc(q.motive||'')}</div>`}).join("<hr>")}</div>`
 }
+function openHTML(p){if(!p.opening)return"";return `<details class="card big" ${((p.round||0)===0)?"open":""}><summary>📖 ملخص القضية: إيه اللي حصل</summary><div style="margin-top:8px">${esc(p.opening)}</div></details>`}
 function cluesHTML(p){
  const cl=p.clues||[];if(!cl.length)return"";
  return cl.map((k,j)=>`<div class="card clue"><div class="tag">الدليل ${j+1} · ${esc(k.type)}</div><b>${esc(k.title)}</b><br>${esc(k.text)}</div>`).reverse().join("")
@@ -176,7 +177,7 @@ function draw(){
    if(p.noElim)h+=`<div class="card warn">تعادل تاني في نفس الجولة (${(p.tieNames||[]).map(esc).join("، ")}): محدش خرج. ${p.newClue?"وصل دليل جديد تحت، والجولة الجاية بتبدأ بتصويت جديد.":"الأدلة خلصت، والجولة الجاية بتبدأ بتصويت جديد."}</div>`;
    else h+=`<div class="card big">تم إخراج <b>${esc(pname(p.lastOut))}</b> من التحقيق.<div class="hint">وكان: <b>${esc(p.lastRole||'')}</b></div></div>`;
   }
-  h+=cluesHTML(p);
+  h+=openHTML(p)+cluesHTML(p);
   if(al.length===2)h+=`<div class="card warn">بقى فيه اتنين بس. كل اللي خرجوا بيرجعوا يصوّتوا بين الاتنين.</div>`;
   h+=myCard();
   if(S.showProfiles)h+=profilesHTML(p)+`<button class="btn alt" onclick="F13.toggle('showProfiles')">إخفاء الملفات</button>`;
@@ -191,7 +192,7 @@ function draw(){
    h+=`<div class="card">${jury&&fin?"إنت من آخر اتنين، القرار في إيد اللي برا.":jury&&outd?"إنت خرجت كمان، والمافيوزي اللي خرج مش بيصوّت في تصويت النهاية. اتفرج.":"إنت خارج اللعبة. اتفرج."}</div>`}
   else h+=`<div class="hint">صوتك سري. اختار الأكتر شكًا. صوت واحد محسوب، وتقدر تغيّره لحد ما النتيجة تتعلن.</div><div class="card">${al.filter(u=>u!==S.uid).map(u=>`<div class="vote"><span>${esc(pname(u))}</span><button class="btn ${S.myVote===u?'':'alt'}" onclick="F13.vote('${u}')">${S.myVote===u?'✔ صوتك':'صوّت'}</button></div>`).join("<hr>")}</div>`;
   if(isHost())h+=`<div class="card">وصلت ${S.votes.length} صوت<div class="hint">عدد اللي ليهم حق التصويت: ${el(p).length}</div></div><button class="btn red" onclick="F13.tally()">🛑 اقفل التصويت وأعلن النتيجة</button>`;
-  h+=cluesHTML(p)
+  h+=openHTML(p)+cluesHTML(p)
  }else if(p.phase==="end"){
   const e=p.end;
   h=head(e.win==="innocent"?"🎉 فاز الأبرياء":"😈 فاز المافيوزي")+
