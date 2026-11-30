@@ -29,8 +29,11 @@ function pick(a,r){return a[Math.floor(r()*a.length)]}
 function build(players,opts,seed){
  const r=rng(seed), S=pick(SETTINGS,r);
  const n=players.length; // n>=4
+ const M=(opts&&opts.mafia===2&&n>=5)?2:1;
  const order=shuffle(players.map((p,i)=>i),r);
- const C=order[0], O=order[1], H=order[2], P=order[3], rest=order.slice(4);
+ const C=order[0], O=order[1], H=order[2], P=order.length>3?order[3]:order[2], rest=order.slice(4);
+ const C2=M===2?rest[0]:-1;
+ const mafia=M===2?[C,C2]:[C];
  const nm=i=>players[i].name;
  const g=(i,m,f)=>players[i].female?f:m;
  // أزمنة
@@ -50,13 +53,13 @@ function build(players,opts,seed){
  // زوار مكتب الاستقبال: C + واحد أو اتنين من اللي غيرهم (مش O)
  const pool=[P,...rest];
  const vis=shuffle(pool,r).slice(0,Math.min(pool.length,1+Math.floor(r()*2)));
+ if(M===2){const k=vis.indexOf(C2);if(k>0){vis.splice(k,1);vis.unshift(C2)}else if(k<0)vis[0]=C2}
+ const vz=n===3?O:vis[0];
  const visitors=shuffle([C,...vis],r);
  const motiveOf={};
  players.forEach((_,i)=>{motiveOf[i]=pick(MOTIVES,r)});
  const secrets={};
  players.forEach((_,i)=>{secrets[i]=pick(SECRETS,r)});
- secrets[P]="طلب "+S.replica+" بتوقيع الإدارة وطُلب منه السرية، فبيخاف يتفضح إنه كان عارف.";
- secrets[H]="سلّم "+S.tokenOwnerWord+" "+nm(O)+" لزميل من غير ما يسجل، وده مخالف للقواعد.";
  const who=(arr)=>arr.map(nm).join(" و");
  const clues=[
   {type:"ورقي",title:"جدول المناوبات",points:[C,O,H],
@@ -69,14 +72,14 @@ function build(players,opts,seed){
    text:"دفتر "+S.desk+" بيقول إن "+S.token+" بتاعة "+nm(O)+" اتسلمت ل"+nm(H)+" من "+fmt(tHandA)+" لحد "+fmt(tHandB)+" لإعادة البرمجة. في الفترة دي دخل المكتب أكتر من شخص: "+who(visitors)+"."},
   {type:"مركّب",title:"فاتورة وسجل التخزين",points:[P,O,C],
    text:"في الأرشيف فاتورة بتاريخ من أسبوع باسم "+nm(P)+" ل"+S.replica+"، وعليها ختم 'سري - للتأمين'. النسخة كانت مخزنة في "+S.store+". وسجل التخزين بيقول إن مكانه ما يعرفوش غير 3 ناس: "+who(shuffle([P,O,C],r))+"."},
-  {type:"صوتي",title:"تسجيل "+S.radio,points:[C,vis[0]],
-   text:"تسجيل "+S.radio+" بيبين نداء من جهاز "+nm(C)+" ل"+S.desk+" الساعة "+fmt(tHandA-1)+" بيطلب 'البطاقة اللي بتتبرمج'. النداء اتسجل على قناة مشتركة بيستخدمها "+who(shuffle([C,vis[0]],r))+"."}
+  {type:"صوتي",title:"تسجيل "+S.radio,points:[C,vz],
+   text:"تسجيل "+S.radio+" بيبين نداء من جهاز "+nm(C)+" ل"+S.desk+" الساعة "+fmt(tHandA-1)+" بيطلب 'البطاقة اللي بتتبرمج'. النداء اتسجل على قناة مشتركة بيستخدمها "+who(shuffle([C,vz],r))+"."}
  ];
  // فحص منطقي
  function check(){
   const cnt=players.map(()=>0);
   clues.forEach(c=>{if(c.points.length<2&&c.points[0]===C)throw 1; new Set(c.points).forEach(p=>cnt[p]++)});
-  if(new Set([C,O,H,P]).size<4)return false;
+  if(new Set([C,O,H,P]).size<Math.min(4,n))return false;
   if(cnt[C]<3)return false;
   const mx=Math.max(...cnt); if(cnt[C]!==mx||cnt.filter(x=>x===mx).length>1)return false; // الجاني الأكتر ارتباطًا وبشكل واضح بعد كل الأدلة
   if(clues[0].points.length<3)return false;
@@ -86,33 +89,36 @@ function build(players,opts,seed){
  }
  let ok;try{ok=check()}catch(e){ok=false}
  if(!ok)return null;
- // بطاقات اللاعبين
- const cards=players.map((p,i)=>{
-  const isC=i===C;
+ // بطاقات اللاعبين: الملف العام معروف للكل، والبطاقة الخاصة فيها الدور بس + اللي تعرفه
+ const profiles=players.map((p,i)=>{
   const rel=nm(order[(order.indexOf(i)+1)%n]);
-  const knows={};
-  const base={name:nm(i),job:jobs[i],trait:pick(TRAITS,r),relation:"علاقة متوترة نوعًا ما مع "+rel+".",motive:motiveOf[i],goal:pick(GOALS,r),secret:secrets[i],role:isC?"مافيوزي":"بريء"};
+  return {name:nm(i),job:jobs[i],trait:pick(TRAITS,r),relation:"علاقة متوترة نوعًا ما مع "+rel+".",motive:motiveOf[i],secret:secrets[i]};
+ });
+ const cards=players.map((p,i)=>{
+  const isM=mafia.includes(i);
+  const base={role:isM?"مافيوزي":"بريء",goal:pick(GOALS,r)};
   if(i===O)base.knows=S.token+" بتاعتك اتسلمت ل"+nm(H)+" لإعادة البرمجة، وإنت ما دخلتش "+S.roomShort+" بعد "+fmt(tLeave)+".";
-  else if(i===H)base.knows="استلمت "+S.token+" بتاعة "+nm(O)+" لإعادة البرمجة وشفت مين دخل المكتب.";
-  else if(i===P)base.knows="إنت اللي وقعت أمر الصيانة والفاتورة السرية، وإنت عارف مكان التخزين.";
-  else if(isC)base.knows="إنت اللي أخدت "+item+" بنفسك. إنت المافيوزي. استغليت انقطاع "+S.power+" ودخلت "+S.roomShort+" ب"+S.token+" بتاعة "+nm(O)+" وبدلت الأصلي ب"+S.replica+". مهمتك تمنع الشك عنك.";
+  else if(i===H)base.knows=(P===H?"إنت كمان اللي وقعت أمر الصيانة والفاتورة السرية ل"+S.replica+" وطُلب منك السرية. ":"")+"استلمت "+S.token+" بتاعة "+nm(O)+" لإعادة البرمجة وشفت مين دخل المكتب. وكمان سلّمتها لزميل من غير تسجيل رسمي، وده مخالف للقواعد.";
+  else if(i===P)base.knows="إنت اللي وقعت أمر الصيانة والفاتورة السرية ل"+S.replica+" وطُلب منك السرية، وإنت عارف مكان التخزين.";
+  else if(i===C)base.knows="إنت اللي أخدت "+item+" بنفسك. استغليت انقطاع "+S.power+" ودخلت "+S.roomShort+" ب"+S.token+" بتاعة "+nm(O)+" وبدلت الأصلي ب"+S.replica+". مهمتك تمنع الشك عنك."+(M===2?" شريكك المافيوزي: "+nm(C2)+".":"");
+  else if(i===C2)base.knows="إنت مافيوزي ومساعد. شريكك "+nm(C)+" أخد "+item+"، وإنت كنت بتراقب المكتب وتشتت الانتباه. مهمتك تحمي شريكك وتمنع الشك عنكم.";
   else base.knows="شفت حاجات عادية في الليلة، ومش عارف إن الحدث مرتبط بحد معين.";
   return base;
  });
  const truth={
-  culprit:nm(C),
-  how:nm(C)+" عرف إن "+S.power+" هتتفصل من "+fmt(tOff)+" لـ"+fmt(tOn)+" بسبب "+S.powerWhy+"، وطلب "+S.token+" بتاعة "+nm(O)+" من "+nm(H)+" أثناء إعادة برمجتها، ودخل "+S.roomShort+" الساعة "+fmt(tInc)+" وفتح "+S.store+" وبدّل "+item+" ب"+S.replica+". "+nm(P)+" كان بيطلب النسخة لأسباب تأمين وبقى مشتبه فيه ظلمًا.",
+  culprit:M===2?nm(C)+' و'+nm(C2):nm(C),
+  how:nm(C)+" عرف إن "+S.power+" هتتفصل من "+fmt(tOff)+" ل"+fmt(tOn)+" بسبب "+S.powerWhy+"، وطلب "+S.token+" بتاعة "+nm(O)+" من "+nm(H)+" أثناء إعادة برمجتها، ودخل "+S.roomShort+" الساعة "+fmt(tInc)+" وفتح "+S.store+" وبدّل "+item+" ب"+S.replica+". "+nm(P)+" كان بيطلب النسخة لأسباب تأمين وبقى مشتبه فيه ظلمًا.",
   why:nm(C)+" "+pick(["محتاج فلوس بسرعة بسبب ديون كبيرة.","كان بيخطط يبيع القطعة لمشتري خاص.","كان مقتنع إنه هيعوّض خسارة قديمة."],r),
   timeline:fmt(tLeave)+" "+nm(O)+" يغادر. "+fmt(tHandA)+" البطاقة عند "+nm(H)+". "+fmt(tOff)+" انقطاع الكاميرات. "+fmt(tInc)+" فتح الباب بالبطاقة. "+fmt(tOn)+" عودة الكاميرات. "+fmt(tHandB)+" البطاقة ترجع. "+fmt(tDisc)+" اكتشاف الاختفاء.",
   explain:clues.map(c=>c.title+": "+c.text+" (يشير إلى: "+who([...new Set(c.points)])+")"),
   twist:"الدليل الثالث بيخلي "+nm(O)+" مشتبهًا فيه، لكن الدليل الرابع بيعيد تفسيره: البطاقة كانت عند "+nm(H)+" وقت الفتح. وكمان "+nm(P)+" بيبان مريب بسبب الفاتورة، بس ده سره هو وليس الجريمة."
  };
  const opening="في "+S.place+"، وأثناء "+S.event+"، اختفى/اختفت "+item+" من "+S.room+". الاختفاء اتاكتشف الساعة "+fmt(tDisc)+". مفيش كسر ولا تلف. والمشتبه بهم كلهم كانوا في المكان تلك الليلة.";
- return {seed,setting:S.id,title:"قضية "+S.place.split(" ")[0]+" - "+item,place:S.place,type:"سرقة",item,opening,cards,truth,clues:clues.map(c=>({type:c.type,title:c.title,text:c.text})),culprit:C,players:players.map(p=>p.name)};
+ return {seed,setting:S.id,title:"قضية "+S.place.split(" ")[0]+" - "+item,place:S.place,type:"سرقة",item,opening,profiles,cards,mafia,truth,clues:clues.map(c=>({type:c.type,title:c.title,text:c.text})),culprit:C,mafia,players:players.map(p=>p.name)};
 }
-window.generateCase=function(players,seed){
+window.generateCase=function(players,seed,opts){
  seed=seed||Math.floor(Math.random()*1e9);
- for(let k=0;k<200;k++){const c=build(players,{},(seed+k*7919)>>>0);if(c){c.seed=(seed+k*7919)>>>0;return c}}
+ for(let k=0;k<200;k++){const c=build(players,opts||{},(seed+k*7919)>>>0);if(c){c.seed=(seed+k*7919)>>>0;return c}}
  throw new Error("generation failed");
 };
 })();
