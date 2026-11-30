@@ -1,19 +1,21 @@
 (function(){
 const GAME_NAME="الجاني بينكم"; // اسم اللعبة: غيّره من هنا فقط
 const GAME_TAG="كل شخص لديه قصة، لكن أحدهم يخفي الحقيقة.";
-const SCENES={noir:{m:""},hotel:{m:"🌙 ليلة مطيرة في الفندق. الأسانسير واقف، والممرات هادية بشكل مريب."},museum:{m:"🏛️ قاعات المتحف مضلمة، وخطوات الحراس بتتردد بين التماثيل."},company:{m:"🏢 الأدوار فاضية بعد منتصف الليل، وضوء الشاشات هو الوحيد الصاحي."},ship:{m:"🚢 النيل ساكن، والسفينة بتتهز ببطء، وكل واحد فيها عنده سبب يخاف."},hospital:{m:"🏥 ممرات المستشفى بيضا وباردة، وصوت الأجهزة بيكسر الصمت."},train:{m:"🚆 القطار ماشي في الضلمة، والعربات بتهتز، ومفيش مكان تهرب منه."},mansion:{m:"🏚️ القصر القديم بيزيق، والرياح بتخبط في الشبابيك، والضوء الوحيد في المكتبة."}};
+const SCENES={noir:{m:""},hotel:{m:"🌙 ليلة مطيرة في الفندق. الأسانسير واقف، والممرات هادية بشكل مريب."},museum:{m:"🏛️ قاعات المتحف مضلمة، وخطوات الحراس بتتردد بين التماثيل."},company:{m:"🏢 الأدوار فاضية بعد منتصف الليل، وضوء الشاشات هو الوحيد الصاحي."},ship:{m:"🚢 النيل ساكن، والسفينة بتتهز ببطء، وكل واحد فيها عنده سبب يخاف."},hospital:{m:"🏥 ممرات المستشفى بيضا وباردة، وصوت الأجهزة بيكسر الصمت."},train:{m:"🚆 القطار ماشي في الضلمة، والعربات بتهتهز، ومفيش مكان تهرب منه."},mansion:{m:"🏚️ القصر القديم بيزيق، والرياح بتخبط في الشبابيك، والضوء الوحيد في المكتبة."}};
 const SB_URL="https://yqoavxrpgeiucihdfqyn.supabase.co", SB_KEY="sb_publishable_Rtr67gV03a59Q4LQ5CAB0A_Lw8xKrm8";
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true}});
 const app=document.getElementById("app");
-const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,showCard:false,showSecret:false,showProf:false};
+const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false};
 const say=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)};
-const MAXP=20;
+const MAXP=20, MINP=4;
 document.title=GAME_NAME;
 const bgEl=document.createElement('div');bgEl.id='bg';bgEl.innerHTML='<div class="sky"></div><div class="skyline"></div><div class="fog f1"></div><div class="fog f2"></div><div class="rain"></div><div class="vig"></div>';document.body.prepend(bgEl);document.body.dataset.scene='noir';
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const isBoss=()=>S.room&&S.room.boss_uid===S.uid, isHost=()=>S.room&&S.room.host_uid===S.uid;
+const isHost=()=>!!(S.room&&S.room.host_uid===S.uid);
 const pname=u=>{const p=S.players.find(x=>x.uid===u);return p?p.name:"؟"};
 const pub=()=>(S.room&&S.room.pub)||{};
+const alive=p=>(p.suspects||[]).filter(u=>!(p.out||[]).includes(u));
+const LVN={easy:'سهل',medium:'متوسط',hard:'صعب'};
 async function init(){
  let {data:{session}}=await sb.auth.getSession();
  if(!session){const r=await sb.auth.signInAnonymously();if(r.error){S.err="تعذر الاتصال: "+r.error.message;draw();return}session=r.data.session}
@@ -30,10 +32,13 @@ async function refresh(force){
  S.room=r.data;S.players=p.data||[];
  if(!S.players.find(x=>x.uid===S.uid)){S.code="";S.room=null;localStorage.removeItem("f13room");draw();return}
  if(S.room.status!=="lobby"){
-  if(!S.card&&!isBoss()){const c=await sb.from("cards").select("card").eq("room",S.code).eq("player_uid",S.uid).maybeSingle();S.card=c.data?c.data.card:null}
-  if(isBoss()){if(!S.truth){const t=await sb.from("secrets").select("truth").eq("room",S.code).maybeSingle();S.truth=t.data?t.data.truth:null}
-   if(pub().phase==="vote"){const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().voteRound);S.votes=v.data||[]}}
-  else if(pub().phase==="vote"){const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().voteRound).eq("voter_uid",S.uid).maybeSingle();S.myVote=v.data?v.data.target_uid:null}
+  if(!S.card){const c=await sb.from("cards").select("card").eq("room",S.code).eq("player_uid",S.uid).maybeSingle();S.card=c.data?c.data.card:null}
+  if(isHost()&&!S.truth){const t=await sb.from("secrets").select("truth").eq("room",S.code).maybeSingle();S.truth=t.data?t.data.truth:null}
+  const ph=pub().phase;
+  if(ph==="vote"){
+   if(isHost()){const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().voteRound);S.votes=v.data||[]}
+   else{const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().voteRound).eq("voter_uid",S.uid).maybeSingle();S.myVote=v.data?v.data.target_uid:null}
+  }
  }
  const sig=JSON.stringify([S.room,S.players.map(x=>x.uid),S.card?1:0,S.truth?1:0,S.votes.length,S.myVote]);
  if(sig!==lastSig){lastSig=sig;draw()}
@@ -52,57 +57,97 @@ const A={
   const code=(document.getElementById("code").value||"").trim().toUpperCase();
   if(!S.name.trim())return say("اكتب اسمك الأول");if(code.length<4)return say("اكتب كود الغرفة");
   const r=await sb.from("rooms").select("*").eq("code",code).maybeSingle();
-  if(!r.data||r.data.status==="closed")return say("الغرفة مش موجودة أو اتقفلت");{const c=await sb.from("players").select("id",{count:"exact",head:true}).eq("room",code);const mine=await sb.from("players").select("id").eq("room",code).eq("uid",S.uid).maybeSingle();if(!mine.data&&(c.count||0)>=MAXP)return say("الغرفة مليانة (الحد الأقصى 20 لاعب)")}if(r.data.status!=="lobby"){const me=await sb.from("players").select("id").eq("room",code).eq("uid",S.uid).maybeSingle();if(!me.data)return say("القضية بدأت بالفعل")}
-  const ex=await sb.from("players").select("id").eq("room",code).eq("uid",S.uid).maybeSingle();
-  if(!ex.data){const p=await sb.from("players").insert({room:code,uid:S.uid,name:S.name.trim(),female:S.female});
-  if(p.error)return say(p.error.message)}
+  if(!r.data||r.data.status==="closed")return say("الغرفة مش موجودة أو اتقفلت");
+  const c=await sb.from("players").select("id",{count:"exact",head:true}).eq("room",code);
+  const mine=await sb.from("players").select("id").eq("room",code).eq("uid",S.uid).maybeSingle();
+  if(!mine.data&&(c.count||0)>=MAXP)return say("الغرفة مليانة (الحد الأقصى 20 لاعب)");
+  if(r.data.status!=="lobby"&&!mine.data)return say("القضية بدأت بالفعل، مينفعش تدخل جديد");
+  if(!mine.data){const p=await sb.from("players").insert({room:code,uid:S.uid,name:S.name.trim(),female:S.female});if(p.error)return say(p.error.message)}
   S.code=code;localStorage.setItem("f13room",code);sub();refresh(true)},
  async exitRoom(){if(!isHost())return;if(!S.confirmExit){S.confirmExit=true;draw();return}S.confirmExit=false;const r=await sb.from("rooms").update({status:"closed"}).eq("code",S.code);if(r.error)return say(r.error.message);A.leave()},
  cancelExit(){S.confirmExit=false;draw()},
- leave(){S.code="";S.room=null;S.card=null;S.truth=null;localStorage.removeItem("f13room");draw()},
- async start(){
-  if(S.players.length<4)return say("لازم 4 لاعبين على الأقل");
-  if(S.players.length>MAXP)return say("الحد الأقصى 20 لاعب");
-  const mf=(pub().mafia===2&&S.players.length>=7)?2:1;
-  const ps=S.players, bi=Math.floor(Math.random()*ps.length), boss=ps[bi];
-  const sus=ps.filter((_,i)=>i!==bi);
-  const g=generateCase(sus.map(p=>({name:p.name,female:p.female})),0,{mafia:mf,level:pub().level||'medium'});
-  await sb.from("cards").delete().eq("room",S.code);await sb.from("secrets").delete().eq("room",S.code);
-  const rows=sus.map((p,i)=>({room:S.code,player_uid:p.uid,card:{...g.cards[i],...g.profiles[i]}}));
-  let e=(await sb.from("cards").insert(rows)).error;if(e)return say(e.message);
-  const mu=g.mafia.map(i=>sus[i].uid);
-  e=(await sb.from("secrets").insert({room:S.code,truth:{...g.truth,clues:g.clues,culprit_uid:sus[g.culprit].uid,profiles:sus.map((p,i)=>({uid:p.uid,name:p.name,...g.profiles[i],role:g.cards[i].role})),mafia_uids:mu,roles:sus.map((p,i)=>({uid:p.uid,name:p.name,role:g.cards[i].role,job:g.profiles[i].job}))}})).error;if(e)return say(e.message);
-  const pb={phase:"cards",title:g.title,place:g.place,opening:g.opening,bossName:boss.name,nclues:0,total:g.clues.length,round:0,out:[],suspects:sus.map(p=>p.uid),voteRound:0,mafia:mf,level:pub().level||'medium',setting:g.setting};
-  e=(await sb.from("rooms").update({boss_uid:boss.uid,status:"play",pub:pb}).eq("code",S.code)).error;if(e)return say(e.message);
-  S.card=null;S.truth=null;refresh(true)},
+ leave(){S.code="";S.room=null;S.card=null;S.truth=null;S.myVote=null;localStorage.removeItem("f13room");draw()},
  async setLevel(v){const r=await sb.from("rooms").update({pub:{...pub(),level:v}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
  async setMafia(n){const r=await sb.from("rooms").update({pub:{...pub(),mafia:n}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
+ async setKnow(v){const r=await sb.from("rooms").update({pub:{...pub(),mafiaKnow:v}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
  async upd(patch){const pb={...pub(),...patch};const r=await sb.from("rooms").update({pub:pb}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
- begin(){A.upd({phase:"play",nclues:1,round:0})},
- nextClue(){const n=pub().nclues;A.upd({phase:"play",nclues:n+1,round:n})},
- async openVote(){await A.upd({phase:"vote",voteRound:pub().voteRound+1,tie:false})},
- async vote(t){const r=await sb.from("votes").upsert({room:S.code,round:pub().voteRound,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"});if(r.error)return say(r.error.message);S.myVote=t;draw()},
+ // ---------- بدء القضية ----------
+ async start(){
+  if(!isHost())return;
+  if(S.players.length<MINP)return say("لازم 4 لاعبين على الأقل");
+  if(S.players.length>MAXP)return say("الحد الأقصى 20 لاعب");
+  const n=S.players.length, lvl=pub().level||'medium';
+  const mf=(pub().mafia===2&&n>=7)?2:1, know=pub().mafiaKnow!==false;
+  const g=generateCase(S.players.map(p=>({name:p.name,female:p.female})),0,{mafia:mf,level:lvl,mafiaKnow:know});
+  await sb.from("cards").delete().eq("room",S.code);await sb.from("secrets").delete().eq("room",S.code);await sb.from("votes").delete().eq("room",S.code);
+  const rows=S.players.map((p,i)=>{const c=g.cards[i];const k={role:c.role,goal:c.goal};if(c.how)k.how=c.how;if(c.partner)k.partner=c.partner;return {room:S.code,player_uid:p.uid,card:k}});
+  let e=(await sb.from("cards").insert(rows)).error;if(e)return say(e.message);
+  const mu=g.mafia.map(i=>S.players[i].uid);
+  const roles=S.players.map((p,i)=>({uid:p.uid,name:p.name,role:g.cards[i].role,job:g.profiles[i].job,motive:g.profiles[i].motive}));
+  const profiles={};S.players.forEach((p,i)=>{profiles[p.uid]={job:g.profiles[i].job,motive:g.profiles[i].motive}});
+  const truth={...g.truth,clues:g.clues,culprit_uid:S.players[g.culprit].uid,mafia_uids:mu,roles};
+  e=(await sb.from("secrets").insert({room:S.code,truth})).error;if(e)return say(e.message);
+  const pb={phase:"brief",title:g.title,place:g.place,opening:g.opening,setting:g.setting,level:lvl,mafia:mf,mafiaKnow:know,profiles,
+   clues:[],nclues:0,total:g.clues.length,round:0,out:[],voteRound:0,suspects:S.players.map(p=>p.uid),tie:false,lastOut:null,noElim:false};
+  e=(await sb.from("rooms").update({status:"play",pub:pb}).eq("code",S.code)).error;if(e)return say(e.message);
+  S.card=null;S.truth=null;S.votes=[];S.myVote=null;S.showCard=false;refresh(true)},
+ // ---------- الكشف عن دليل ----------
+ async reveal(){
+  if(!isHost()||!S.truth)return;
+  const p=pub(),i=(p.clues||[]).length;if(i>=S.truth.clues.length)return say("مفيش أدلة جديدة، كمّلوا باللي عندكم");
+  const c=S.truth.clues[i];
+  await A.upd({phase:"play",clues:[...(p.clues||[]),{type:c.type,title:c.title,text:c.text}],nclues:i+1,round:i,tie:false,lastOut:null,noElim:false})
+ },
+ async openVote(){if(!isHost())return;await A.upd({phase:"vote",voteRound:(pub().voteRound||0)+1,tie:false})},
+ async vote(t){const p=pub();if(!el(p).includes(S.uid))return;const r=await sb.from("votes").upsert({room:S.code,round:p.voteRound,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"});if(r.error)return say(r.error.message);S.myVote=t;draw()},
+ // ---------- الفرز ----------
  async tally(){
-  const p=pub(),alive=p.suspects.filter(u=>!p.out.includes(u));
+  if(!isHost())return;
+  const p=pub(),al=alive(p),jury=al.length===2;
+  const voters=jury?(p.out||[]):al;
   const v=(await sb.from("votes").select("*").eq("room",S.code).eq("round",p.voteRound)).data||[];
-  const c={};v.forEach(x=>{if(alive.includes(x.target_uid))c[x.target_uid]=(c[x.target_uid]||0)+1});
-  const mx=Math.max(0,...Object.values(c));if(mx===0)return say("لسه محدش صوّت");
+  const c={};v.forEach(x=>{if(voters.includes(x.voter_uid)&&al.includes(x.target_uid)&&x.voter_uid!==x.target_uid)c[x.target_uid]=(c[x.target_uid]||0)+1});
+  const mx=Math.max(0,...Object.values(c));
+  if(mx===0)return say(jury?"لسه محدش من اللي برا صوّت":"لسه محدش صوّت");
   const top=Object.keys(c).filter(k=>c[k]===mx);
-  if(top.length>1){await sb.from("votes").delete().eq("room",S.code).eq("round",p.voteRound);return A.upd({tie:true,tieNames:top,voteRound:p.voteRound+1})}
-  const out=top[0];const T=S.truth;const mu=T.mafia_uids||[T.culprit_uid];const outs0=[...p.out,out];const mafLeft=mu.filter(u=>!outs0.includes(u)).length;const culprit=mafLeft===0;
-  const outs=[...p.out,out];const aliveAfter=alive.length-1;
-  const lastClue=p.nclues>=p.total;const innoLeft=alive.filter(u=>!outs0.includes(u)&&!mu.includes(u)).length;
-  if(culprit||innoLeft<=mafLeft||lastClue){return A.upd({phase:"end",out:outs,lastOut:out,end:{win:culprit?"innocent":"mafia",truth:{culprit:T.culprit,how:T.how,why:T.why,timeline:T.timeline,explain:T.explain,twist:T.twist},roles:T.roles,mafiaNames:mu.map(pname)}})}
-  return A.upd({phase:"result",out:outs,lastOut:out,tie:false})},
- afterResult(){A.nextClue()},
- async again(){await sb.from("rooms").update({status:"lobby",boss_uid:null,pub:{}}).eq("code",S.code);await sb.from("votes").delete().eq("room",S.code);S.card=null;S.truth=null;S.myVote=null;refresh(true)},
+  if(top.length>1){
+   if(!p.tie){await sb.from("votes").delete().eq("room",S.code).eq("round",p.voteRound);return A.upd({tie:true,tieNames:top.map(pname),voteRound:p.voteRound+1})}
+   // تعادل تاني
+   if(jury)return A.finish("mafia",null,"تعادل في تصويت النهاية، فالقرار راح للمافيوزي.");
+   return A.upd({phase:"result",tie:true,noElim:true,lastOut:null,tieNames:top.map(pname)})
+  }
+  const out=top[0],T=S.truth,mu=T.mafia_uids||[T.culprit_uid];
+  const outs=[...(p.out||[]),out],alAfter=al.filter(u=>u!==out);
+  if(jury){const mafLeft=alAfter.filter(u=>mu.includes(u)).length;return A.finish(mafLeft?"mafia":"innocent",outs,null)}
+  const mafLeft=alAfter.filter(u=>mu.includes(u)).length;
+  if(mafLeft===0)return A.finish("innocent",outs,null);
+  if(alAfter.length===2&&mafLeft===2)return A.finish("mafia",outs,null,"آخر اتنين كانوا مافيوزي، فالمكافأة ليهم.");
+  return A.upd({phase:"result",out:outs,lastOut:out,tie:false,noElim:false})
+ },
+ async finish(win,outs,note){
+  const T=S.truth,p=pub();
+  const end={win,note:note||"",truth:{culprit:T.culprit,how:T.how,why:T.why,timeline:T.timeline,explain:T.explain,twist:T.twist},roles:T.roles,mafiaNames:(T.mafia_uids||[]).map(pname),opening:p.opening};
+  await A.upd({phase:"end",out:outs||p.out||[],end})
+ },
+ async again(){if(!isHost())return;await sb.from("rooms").update({status:"lobby",pub:{level:pub().level||'medium',mafia:pub().mafia||1,mafiaKnow:pub().mafiaKnow!==false}}).eq("code",S.code);await sb.from("votes").delete().eq("room",S.code);S.card=null;S.truth=null;S.myVote=null;S.votes=[];S.showCard=false;refresh(true)},
  toggle(k){S[k]=!S[k];draw()}
 };
+function el(p){const al=alive(p);return al.length===2?(p.out||[]):al}
 window.F13=A;
-function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):"";return ex+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}</div><h2>${t}</h2>`}
-function cardHTML(k){return `<div class="card ${k.role==='مافيوزي'?'secret':''}"><b class="big">${k.role==='مافيوزي'?'😈 إنت المافيوزي':'🕵️ إنت بريء'}</b><br><b>الوظيفة:</b> ${esc(k.job)}<br><b>دافعك الممكن:</b> ${esc(k.motive)}<br><b>اللي تعرفه:</b> ${esc(k.knows)}<br><b>هدفك:</b> ${esc(k.goal)}</div>`}
-function cluesHTML(p){if(!isBoss()||!S.truth)return"";return S.truth.clues.slice(0,p.nclues||0).map((k,j)=>`<div class="card clue"><div class="tag">الدليل ${j+1} · ${esc(k.type)}</div><b>${esc(k.title)}</b><br>${esc(k.text)}</div>`).reverse().join("")}
-function alive(p){return (p.suspects||[]).filter(u=>!(p.out||[]).includes(u))}
+function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):"";return ex+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div><h2>${t}</h2>`}
+function myCard(){
+ if(!S.card)return"";
+ const m=S.card.role==='مافيوزي';
+ return (S.showCard?`<div class="card ${m?'secret':''}"><b class="big">${m?'😈 إنت المافيوزي':'🕵️ إنت بريء'}</b>${m&&S.card.how?`<br><b>اللي عملته:</b> ${esc(S.card.how)}`:''}${m&&S.card.partner?`<br><b>شريكك:</b> ${esc(S.card.partner)}`:''}${!m?`<br>مهمتك: تعرف مين المافيوزي وتطرده بالتصويت.`:''}<br><b>هدفك:</b> ${esc(S.card.goal||'')}</div><button class="btn alt" onclick="F13.toggle('showCard')">إخفاء بطاقتي</button>`:`<button class="btn" onclick="F13.toggle('showCard')">🔒 اعرض بطاقتي (سرية)</button>`)
+}
+function profilesHTML(p){
+ const pr=p.profiles||{};
+ return `<h3>الملفات المكشوفة للكل</h3><div class="card">${S.players.filter(x=>(p.suspects||[]).includes(x.uid)).map(x=>{const q=pr[x.uid]||{};const outd=(p.out||[]).includes(x.uid);return `<div class="prof"><b>${esc(x.name)}</b>${outd?' <span class="hint">(خرج)</span>':''}<br><span class="hint">الوظيفة:</span> ${esc(q.job||'')}<br><span class="hint">سبب الشك:</span> ${esc(q.motive||'')}</div>`}).join("<hr>")}</div>`
+}
+function cluesHTML(p){
+ const cl=p.clues||[];if(!cl.length)return"";
+ return cl.map((k,j)=>`<div class="card clue"><div class="tag">الدليل ${j+1} · ${esc(k.type)}</div><b>${esc(k.title)}</b><br>${esc(k.text)}</div>`).reverse().join("")
+}
 function draw(){
  if(S.err){app.innerHTML=`<h2>خطأ</h2><div class="card warn">${esc(S.err)}</div>`;return}
  if(!S.uid){app.innerHTML=`<div class="center hint">جاري الاتصال...</div>`;return}
@@ -114,30 +159,52 @@ function draw(){
 <div class="card"><input type="text" id="code" placeholder="كود الغرفة (4 حروف)" maxlength="4" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:6px"><button class="btn alt" onclick="F13.join()">دخول الغرفة</button></div>`;return}
  const p=pub();let h="";
  if(S.room.status==="lobby"){
+  const lvl=pub().level||'medium',mf=pub().mafia===2?2:1,kn=pub().mafiaKnow!==false;
   h=head("👥 اللوبي")+`<div class="card big center">كود الغرفة<br><b style="font-size:42px;letter-spacing:8px;color:#f2c14e">${esc(S.code)}</b><div class="hint">صحابك يفتحوا نفس الرابط ويدخلوا بالكود</div></div>
-<div class="card">${S.players.map(x=>`<div>${x.uid===S.room.host_uid?'👑 ':'🙂 '}${esc(x.name)}</div>`).join("")}</div><div class="hint">${S.players.length} لاعب (من 4 ل 20). المافيا بوس بيتختار عشوائي لما صاحب الغرفة يبدأ.</div>`+(isHost()?`<div class="card">عدد المافيوزي: <button class="btn ${pub().mafia===2?'alt':''}" onclick="F13.setMafia(1)">1</button><button class="btn ${pub().mafia===2?'':'alt'}" ${S.players.length<7?'disabled':''} onclick="F13.setMafia(2)">2 (من 7 لاعبين)</button></div>`:`<div class="hint center">عدد المافيوزي: ${pub().mafia===2?2:1}</div>`)+(isHost()?`<div class="card">مستوى الصعوبة:<div class="row">${[['easy','سهل'],['medium','متوسط'],['hard','صعب']].map(x=>`<button class="btn ${(pub().level||'medium')===x[0]?'':'alt'}" onclick="F13.setLevel('${x[0]}')">${x[1]}</button>`).join('')}</div><div class="hint">سهل: أدلة أوضح. صعب: أدلة بتشير لناس كتير والتشويش أكتر (بس الحل ليه دايمًا إجابة واحدة).</div></div>`:`<div class="hint center">الصعوبة: ${({easy:'سهل',medium:'متوسط',hard:'صعب'})[pub().level||'medium']}</div>`)+(isHost()?`<button class="btn red" ${S.players.length<4||S.players.length>MAXP?'disabled':''} onclick="F13.start()">ابدأ القضية 🔎</button>`:'<div class="hint center">مستنيين صاحب الغرفة يبدأ...</div>')+`<button class="btn alt" onclick="F13.leave()">خروج</button>`
- }else if(p.phase==="cards"){
-  h=head(esc(p.title))+`<div class="card">👑 <b>المافيا بوس:</b> ${esc(p.bossName)}</div>`;
-  if(isBoss()){h+=`<div class="card secret"><b>إنت المافيا بوس.</b> إنت اللي بتقرأ القصة والأدلة بصوت عالٍ وبتدير التصويت. استنى كل اللاعبين يشوفوا بطاقاتهم.</div>`+bossFile()+`<button class="btn red" onclick="F13.begin()">▶️ ابدأ القضية واكشف الدليل الأول</button>`}
-  else h+=`<div class="hint">بطاقتك سرية. اضغط لإظهارها واخفيها بعد ما تقراها.</div>`+(S.showCard&&S.card?cardHTML(S.card)+`<button class="btn" onclick="F13.toggle('showCard')">إخفاء البطاقة</button>`:`<button class="btn" onclick="F13.toggle('showCard')">🔒 اعرض بطاقتي</button>`)+`<div class="hint center">مستنيين المافيا بوس يبدأ...</div>`
+<div class="card">${S.players.map(x=>`<div>${x.uid===S.room.host_uid?'👑 ':'🙂 '}${esc(x.name)}</div>`).join("")}</div><div class="hint">${S.players.length} لاعب (من 4 ل 20). كل اللاعبين مشتبهين، وواحد منهم بس هو المافيوزي.</div>`+
+  (isHost()?`<div class="card">عدد المافيوزي:<div class="row"><button class="btn ${mf===1?'':'alt'}" onclick="F13.setMafia(1)">1</button><button class="btn ${mf===2?'':'alt'}" ${S.players.length<7?'disabled':''} onclick="F13.setMafia(2)">2 (من 7 لاعبين)</button></div></div>`+
+   (mf===2?`<div class="card">المافيوزيين يعرفوا بعض؟<div class="row"><button class="btn ${kn?'':'alt'}" onclick="F13.setKnow(true)">أيوه، يعرفوا بعض</button><button class="btn ${kn?'alt':''}" onclick="F13.setKnow(false)">لأ، كل واحد لوحده</button></div></div>`:"")+
+   `<div class="card">مستوى الصعوبة:<div class="row">${[['easy','سهل'],['medium','متوسط'],['hard','صعب']].map(x=>`<button class="btn ${lvl===x[0]?'':'alt'}" onclick="F13.setLevel('${x[0]}')">${x[1]}</button>`).join('')}</div><div class="hint">سهل: أدلة أوضح. صعب: أدلة بتشير لناس كتير والتشويش أكتر (بس الحل ليه دايمًا إجابة واحدة).</div></div>`+
+   `<button class="btn red" ${S.players.length<MINP||S.players.length>MAXP?'disabled':''} onclick="F13.start()">ابدأ القضية 🔎</button>`:`<div class="hint center">المستوى: ${LVN[lvl]} · المافيوزي: ${mf}${mf===2?(kn?' (يعرفوا بعض)':' (مش عارفين بعض)'):''}</div><div class="hint center">مستنيين صاحب الغرفة يبدأ...</div>`)+
+  `<button class="btn alt" onclick="F13.leave()">خروج</button>`
+ }else if(p.phase==="brief"){
+  h=head(esc(p.title))+`<div class="card big">${esc(p.opening)}</div>`+myCard()+profilesHTML(p)+
+   (isHost()?`<button class="btn red" onclick="F13.reveal()">▶️ اكشف الدليل الأول</button>`:`<div class="hint center">مستنيين صاحب الغرفة يكشف الدليل الأول...</div>`)
  }else if(p.phase==="play"||p.phase==="result"){
-  h=head(esc(p.title)+" - الجولة "+(p.round+1))+`<div class="hint">المتبقي: ${alive(p).map(pname).map(esc).join("، ")}</div>`;
-  if(p.round===0)h+=`<div class="card big">${esc(p.opening)}</div>`;
-  if(p.phase==="result")h+=`<div class="card big">تم إخراج <b>${esc(pname(p.lastOut))}</b></div>`;
-  h+=cluesHTML(p);if(!isBoss()&&p.phase==='play')h+=`<div class="hint center">الدليل بيتقرأ من المافيا بوس. اسمعوه وناقشوا.</div>`;
-  if(isBoss()){h+=`<div class="hint warn">إنت المافيا بوس: اقرأ الدليل بصوت عالٍ.</div>`+(p.phase==="result"?`<button class="btn" onclick="F13.afterResult()">▶️ الجولة الجاية (دليل جديد)</button>`:`<button class="btn red" onclick="F13.openVote()">🛑 إنهاء الجولة وفتح التصويت</button>`)+bossFile()}
-  else{h+=(S.showCard&&S.card?cardHTML(S.card)+`<button class="btn alt" onclick="F13.toggle('showCard')">إخفاء بطاقتي</button>`:`<button class="btn alt" onclick="F13.toggle('showCard')">🔒 بطاقتي</button>`)}
+  const al=alive(p);
+  h=head(esc(p.title)+" · الجولة "+((p.round||0)+1))+`<div class="hint">المتبقي (${al.length}): ${al.map(pname).map(esc).join("، ")}</div>`;
+  if(p.phase==="result"){
+   if(p.noElim)h+=`<div class="card warn">تعادل تاني: محدش خرج من الجولة دي.</div>`;
+   else h+=`<div class="card big">تم إخراج <b>${esc(pname(p.lastOut))}</b> من التحقيق.<div class="hint">دوره هيتكشف في النهاية بس.</div></div>`;
+  }
+  h+=cluesHTML(p);
+  if(al.length===2)h+=`<div class="card warn">بقى فيه اتنين بس. كل اللي خرجوا بيرجعوا يصوّتوا بين الاتنين.</div>`;
+  h+=myCard();
+  if(S.showProfiles)h+=profilesHTML(p)+`<button class="btn alt" onclick="F13.toggle('showProfiles')">إخفاء الملفات</button>`;
+  else h+=`<button class="btn alt" onclick="F13.toggle('showProfiles')">📁 الملفات المكشوفة للكل</button>`;
+  if(isHost())h+=`<div class="card">${(p.clues||[]).length<p.total?`<button class="btn" onclick="F13.reveal()">▶️ الجولة الجاية (دليل جديد)</button><div class="hint">فاضل ${p.total-(p.clues||[]).length} أدلة</div>`:`<div class="hint">الأدلة خلصت. كمّلوا باللي عندكم.</div>`}<button class="btn red" onclick="F13.openVote()">🛑 افتح التصويت</button></div>`
+  else h+=`<div class="hint center">صاحب الغرفة هو اللي بيفتح التصويت.</div>`
  }else if(p.phase==="vote"){
-  h=head("🗳️ التصويت")+(p.tie?`<div class="card warn">تعادل. كل واحد من المتعادلين يدافع 30 ثانية وبعدين صوتوا تاني.</div>`:"");
-  if(isBoss()){const al=alive(p);h+=`<div class="card">وصلت ${S.votes.length} من ${al.length} أصوات</div><button class="btn red" onclick="F13.tally()">🛑 إنهاء التصويت وإعلان النتيجة</button>`+cluesHTML(p)}
-  else if(!alive(p).includes(S.uid))h+=`<div class="card">إنت خارج اللعبة. اتفرج.</div>`;
-  else h+=`<div class="hint">صوتك سري. اختار الأكتر شكًا.</div><div class="card">${alive(p).filter(u=>u!==S.uid).map(u=>`<div class="vote"><span>${esc(pname(u))}</span><button class="btn ${S.myVote===u?'':'alt'}" onclick="F13.vote('${u}')">${S.myVote===u?'✔ صوتك':'صوّت'}</button></div>`).join("<hr>")}</div>`
+  const al=alive(p),jury=al.length===2,me=el(p).includes(S.uid);
+  h=head(jury?"🗳️ تصويت النهاية":"🗳️ التصويت")+(p.tie?`<div class="card warn">تعادل. كل واحد من المتعادلين يدافع 30 ثانية وبعدين صوتوا تاني.</div>`:"");
+  if(jury)h+=`<div class="hint">آخر اتنين: ${al.map(pname).map(esc).join(" و ")}. اللي خرجوا من اللعبة بس هما اللي يصوّتوا.</div>`;
+  if(!me)h+=`<div class="card">${jury?"إنت من آخر اتنين، القرار في إيد اللي برا.":"إنت خارج اللعبة. اتفرج."}</div>`;
+  else h+=`<div class="hint">صوتك سري. اختار الأكتر شكًا.</div><div class="card">${al.filter(u=>u!==S.uid).map(u=>`<div class="vote"><span>${esc(pname(u))}</span><button class="btn ${S.myVote===u?'':'alt'}" onclick="F13.vote('${u}')">${S.myVote===u?'✔ صوتك':'صوّت'}</button></div>`).join("<hr>")}</div>`;
+  if(isHost())h+=`<div class="card">وصلت ${S.votes.length} صوت<div class="hint">عدد اللي ليهم حق التصويت: ${el(p).length}</div></div><button class="btn red" onclick="F13.tally()">🛑 اقفل التصويت وأعلن النتيجة</button>`;
+  h+=cluesHTML(p)
  }else if(p.phase==="end"){
-  const e=p.end;h=head(e.win==="innocent"?"🎉 فاز الأبرياء":"😈 فاز المافيوزي")+`<div class="card"><b>الجاني:</b> ${esc(e.truth.culprit)}<br><b>الكيف:</b> ${esc(e.truth.how)}<br><b>الدافع:</b> ${esc(e.truth.why)}<br><b>التوقيت:</b> ${esc(e.truth.timeline)}</div><div class="card"><b>تفسير الأدلة</b><br>${e.truth.explain.map((x,i)=>`${i+1}. ${esc(x)}`).join("<br><br>")}</div><div class="card"><b>التويست:</b> ${esc(e.truth.twist)}</div><h3>الأدوار والأسرار</h3><div class="card">${e.roles.map(r=>`<b>${esc(r.name)}</b> (${esc(r.job)}) - ${r.role==='مافيوزي'?'😈 مافيوزي':'بريء'}`).join("<hr>")}</div>`+(isHost()?`<button class="btn red" onclick="F13.again()">🔁 قضية جديدة بنفس اللاعبين</button>`:'<div class="hint center">صاحب الغرفة يقدر يبدأ قضية جديدة.</div>')+`<button class="btn alt" onclick="F13.leave()">خروج</button>`
+  const e=p.end;
+  h=head(e.win==="innocent"?"🎉 فاز الأبرياء":"😈 فاز المافيوزي")+
+   (e.note?`<div class="card warn">${esc(e.note)}</div>`:"")+
+   `<div class="card"><b>الجاني:</b> ${esc(e.truth.culprit)}<br><b>الكيف:</b> ${esc(e.truth.how)}<br><b>الدافع:</b> ${esc(e.truth.why)}<br><b>التوقيت:</b> ${esc(e.truth.timeline)}</div>`+
+   `<div class="card"><b>تفسير الأدلة</b><br>${e.truth.explain.map((x,i)=>`${i+1}. ${esc(x)}`).join("<br><br>")}</div>`+
+   `<div class="card"><b>التويست:</b> ${esc(e.truth.twist)}</div>`+
+   `<h3>الأدوار والوظائف والدوافع</h3><div class="card">${e.roles.map(r=>`<b>${esc(r.name)}</b> (${esc(r.job)}) - ${r.role==='مافيوزي'?'😈 مافيوزي':'بريء'}${(p.out||[]).includes(r.uid)?' · خرج':''}<br><span class="hint">سبب الشك:</span> ${esc(r.motive)}`).join("<hr>")}</div>`+
+   (isHost()?`<button class="btn red" onclick="F13.again()">🔁 قضية جديدة بنفس اللاعبين</button>`:`<div class="hint center">صاحب الغرفة يقدر يبدأ قضية جديدة.</div>`)+
+   `<button class="btn alt" onclick="F13.leave()">خروج</button>`
  }
  {const sc=SCENES[p.setting]?p.setting:'noir';document.body.dataset.scene=(S.room&&S.room.status!=='lobby')?sc:'noir';const md=(SCENES[sc]||{}).m;if(md&&S.room&&S.room.status!=='lobby'&&p.phase!=='end')h=h.replace('</h2>','</h2><div class="mood">'+md+'</div>')}
  app.innerHTML=h;
 }
-function bossFile(){const t=S.truth;if(!t)return"";return `<button class="btn alt" onclick="F13.toggle('showSecret')">🕴️ ${S.showSecret?'إخفاء':'إظهار'} ملف مافيا بوس السري</button>`+(S.showSecret?`<div class="card secret"><b>الجاني:</b> ${esc(t.culprit)}<br><b>كل الأدلة مقدمًا:</b><br>${t.clues.map((c,i)=>`${i+1}. ${esc(c.title)}: ${esc(c.text)}`).join("<br>")}<br><b>الكيف:</b> ${esc(t.how)}<br><b>الدافع:</b> ${esc(t.why)}<br><b>التوقيت:</b> ${esc(t.timeline)}</div><div class="card"><b>دوافع وملفات الكل:</b><br>${(t.profiles||[]).map(x=>`<b>${esc(x.name)}</b> (${esc(x.job)})${x.role==='مافيوزي'?' 😈':''}: ${esc(x.motive)}`).join('<br>')}</div><div class="card"><b>تفسير الأدلة:</b><br>${t.explain.map((x,i)=>`${i+1}. ${esc(x)}`).join("<br><br>")}</div><div class="card"><b>التويست:</b> ${esc(t.twist)}</div>`:"")}
 window.addEventListener("load",()=>{init().then(()=>{if(S.code)sub()})});
 })();
