@@ -93,3 +93,20 @@ body[data-crime] .mood{text-shadow:0 2px 10px rgba(0,0,0,.75)}
 
 details.card>summary{cursor:pointer;font-weight:700;color:#f2c14e;font-size:15px}
 details.card[open]>summary{margin-bottom:4px}
+
+/* --- كشف الإخراج --- */
+@keyframes revealflip{0%{transform:perspective(700px) rotateX(-85deg);opacity:.15}65%{transform:perspective(700px) rotateX(7deg);opacity:1}100%{transform:perspective(700px) rotateX(0);opacity:1}}
+@keyframes stampin{0%{transform:rotate(-12deg) scale(1.9);opacity:0}70%{transform:rotate(-12deg) scale(.95);opacity:1}100%{transform:rotate(-12deg) scale(1);opacity:.9}}
+@keyframes fillbar{from{width:0}}
+.card.reveal{position:relative;animation:revealflip .65s ease-out both;padding-top:44px}
+.stamp{position:absolute;top:10px;left:10px;border:3px solid #e05252;color:#ff8a8a;font-weight:800;padding:4px 10px;border-radius:8px;font-size:13px;transform:rotate(-12deg);animation:stampin .5s .25s ease-out both}
+.outname{font-size:24px;font-weight:800;margin-top:4px}
+.dim{opacity:.45;text-decoration:line-through}
+.rolebadge{display:inline-block;margin-top:10px;padding:6px 16px;border-radius:999px;font-weight:700;font-size:15px}
+.rolebadge.maf{background:#5e1616;color:#ffd9d9;border:1px solid #e05252}
+.rolebadge.inn{background:#10314d;color:#d6ecff;border:1px solid #4a9fe0}
+.split{margin-top:14px}
+.srow{display:flex;align-items:center;gap:10px;margin:8px 0;min-height:28px}
+.sname{min-width:72px;font-size:14px}
+.strack{flex:1;height:12px;background:rgba(255,255,255,.12);border-radius:999px;overflow:hidden}
+.sfill{display:block;height:100%;background:linear-gradient(90deg,#e0a94a,#e05252);border-radius:999px;animation:fillbar .6s .3s ease-out both}
