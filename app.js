@@ -89,8 +89,8 @@ const A={
   const profiles={};S.players.forEach((p,i)=>{profiles[p.uid]={job:g.profiles[i].job,motive:g.profiles[i].motive}});
   const truth={...g.truth,clues:g.clues,culprit_uid:S.players[g.culprit].uid,mafia_uids:mu,roles};
   e=(await sb.from("secrets").insert({room:S.code,truth})).error;if(e)return say(e.message);
-  const pb={phase:"brief",crime:g.crime,crimeName:g.crimeName,title:g.title,place:g.place,opening:g.opening,setting:g.setting,level:lvl,mafia:mf,mafiaKnow:know,profiles,
-   clues:[],nclues:0,total:g.clues.length,round:0,out:[],voteRound:0,suspects:S.players.map(p=>p.uid),tie:false,lastOut:null,noElim:false};
+  const pb={phase:"play",crime:g.crime,crimeName:g.crimeName,title:g.title,place:g.place,opening:g.opening,setting:g.setting,level:lvl,mafia:mf,mafiaKnow:know,profiles,
+   clues:[{type:g.clues[0].type,title:g.clues[0].title,text:g.clues[0].text}],nclues:1,total:g.clues.length,round:0,out:[],voteRound:0,suspects:S.players.map(p=>p.uid),tie:false,lastOut:null,noElim:false};
   e=(await sb.from("rooms").update({status:"play",pub:pb}).eq("code",S.code)).error;if(e)return say(e.message);
   S.card=null;S.truth=null;S.votes=[];S.myVote=null;S.showCard=false;refresh(true)},
  // ---------- الكشف عن دليل ----------
@@ -169,10 +169,7 @@ function draw(){
    `<div class="card">مستوى الصعوبة:<div class="row">${[['easy','سهل'],['medium','متوسط'],['hard','صعب']].map(x=>`<button class="btn ${lvl===x[0]?'':'alt'}" onclick="F13.setLevel('${x[0]}')">${x[1]}</button>`).join('')}</div><div class="hint">سهل: أدلة أوضح. صعب: أدلة بتشير لناس كتير والتشويش أكتر (بس الحل ليه دايمًا إجابة واحدة).</div></div>`+
    `<button class="btn red" ${S.players.length<MINP||S.players.length>MAXP?'disabled':''} onclick="F13.start()">ابدأ القضية 🔎</button>`:`<div class="hint center">المستوى: ${LVN[lvl]} · المافيوزي: ${mf}${mf===2?(kn?' (يعرفوا بعض)':' (مش عارفين بعض)'):''}</div><div class="hint center">مستنيين صاحب الغرفة يبدأ...</div>`)+
   `<button class="btn alt" onclick="F13.leave()">خروج</button>`
- }else if(p.phase==="brief"){
-  h=head(esc(p.title))+`<div class="card big">${esc(p.opening)}</div>`+myCard()+profilesHTML(p)+
-   (isHost()?`<button class="btn red" onclick="F13.reveal()">▶️ اكشف الدليل الأول</button>`:`<div class="hint center">مستنيين صاحب الغرفة يكشف الدليل الأول...</div>`)
- }else if(p.phase==="play"||p.phase==="result"){
+ }else if(p.phase==="play"||p.phase==="result"||p.phase==="brief"){
   const al=alive(p);
   h=head(esc(p.title)+" · الجولة "+((p.round||0)+1))+`<div class="hint">المتبقي (${al.length}): ${al.map(pname).map(esc).join("، ")}</div>`;
   if(p.phase==="result"){
