@@ -90,3 +90,6 @@ body[data-crime="murder"] #crime::after{content:"";position:absolute;inset:0;
   radial-gradient(3px 3px at 64% 58%,rgba(190,20,30,.45),transparent 60%),
   radial-gradient(2px 2px at 42% 72%,rgba(190,20,30,.40),transparent 60%)}
 body[data-crime] .mood{text-shadow:0 2px 10px rgba(0,0,0,.75)}
+
+details.card>summary{cursor:pointer;font-weight:700;color:#f2c14e;font-size:15px}
+details.card[open]>summary{margin-bottom:4px}
