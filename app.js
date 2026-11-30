@@ -100,7 +100,7 @@ const A={
   await A.upd({phase:"play",clues:cl,nclues:cl.length,round:first?0:(p.round||0)+1,tie:false,lastOut:null,noElim:false,lastRole:""})
  },
  async openVote(){if(!isHost())return;if(pub().phase==="vote")return;await A.upd({phase:"vote",voteRound:(pub().voteRound||0)+1,tie:false,revote:false,lastOut:null,noElim:false,lastRole:"",newClue:false})},
- async vote(t){const p=pub();if(!el(p).includes(S.uid))return;if(S.myVote)return say("صوتك اتسجل في الجولة دي");const r=await sb.from("votes").upsert({room:S.code,round:p.voteRound,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"});if(r.error)return say(r.error.message);S.myVote=t;draw()},
+ async vote(t){const p=pub();if(!el(p).includes(S.uid))return;const r=await sb.from("votes").upsert({room:S.code,round:p.voteRound,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"});if(r.error)return say(r.error.message);S.myVote=t;draw()},
  // ---------- الفرز ----------
  async tally(){
   if(!isHost())return;
@@ -190,8 +190,7 @@ function draw(){
   h=head(jury?"🗳️ تصويت النهاية":"🗳️ التصويت")+(p.revote?`<div class="card warn">تعادل في التصويت: إعادة تصويت مرة واحدة بدون دليل جديد. لو تعادل تاني، محدش بيخرج والجولة اللي بعدها بتبدأ بدليل جديد.</div>`:"");
   if(jury)h+=`<div class="hint">لو حصل تعادل في تصويت النهاية، محدش بيخرج في الجولة دي، والجولة الجاية فيها تصويت جديد. مفيش فوز بالتعادل.</div><div class="hint">آخر اتنين: ${al.map(pname).map(esc).join(" و ")}. اللي خرجوا من اللعبة بس هما اللي يصوّتوا.</div>`;
   if(!me)h+=`<div class="card">${jury?"إنت من آخر اتنين، القرار في إيد اللي برا.":"إنت خارج اللعبة. اتفرج."}</div>`;
-  else if(S.myVote)h+=`<div class="card">✔ صوتك اتسجل في الجولة دي${jury?"":" لـ "+esc(pname(S.myVote))}.<div class="hint">صوت واحد بس في كل جولة، ومينفعش تغيّره.</div></div>`;
-  else h+=`<div class="hint">صوتك سري. اختار الأكتر شكًا. صوت واحد في كل جولة.</div><div class="card">${al.filter(u=>u!==S.uid).map(u=>`<div class="vote"><span>${esc(pname(u))}</span><button class="btn alt" onclick="F13.vote('${u}')">صوّت</button></div>`).join("<hr>")}</div>`;
+  else h+=`<div class="hint">صوتك سري. اختار الأكتر شكًا. صوت واحد محسوب، وتقدر تغيّره لحد ما النتيجة تتعلن.</div><div class="card">${al.filter(u=>u!==S.uid).map(u=>`<div class="vote"><span>${esc(pname(u))}</span><button class="btn ${S.myVote===u?'':'alt'}" onclick="F13.vote('${u}')">${S.myVote===u?'✔ صوتك':'صوّت'}</button></div>`).join("<hr>")}</div>`;
   if(isHost())h+=`<div class="card">وصلت ${S.votes.length} صوت<div class="hint">عدد اللي ليهم حق التصويت: ${el(p).length}</div></div><button class="btn red" onclick="F13.tally()">🛑 اقفل التصويت وأعلن النتيجة</button>`;
   h+=cluesHTML(p)
  }else if(p.phase==="end"){
