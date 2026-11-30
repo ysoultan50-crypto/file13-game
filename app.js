@@ -76,6 +76,8 @@ const A={
  // ---------- بدء القضية ----------
  async start(){
   if(!isHost())return;
+  if(S.busy)return; S.busy=true; try{ return await A._start() } finally { S.busy=false } },
+ async _start(){
   if(S.players.length<MINP)return say("لازم 4 لاعبين على الأقل");
   if(S.players.length>MAXP)return say("الحد الأقصى 20 لاعب");
   const n=S.players.length, lvl=pub().level||'medium';
@@ -83,12 +85,19 @@ const A={
   const g=generateCase(S.players.map(p=>({name:p.name,female:p.female})),0,{mafia:mf,level:lvl,mafiaKnow:know});
   await sb.from("cards").delete().eq("room",S.code);await sb.from("secrets").delete().eq("room",S.code);await sb.from("votes").delete().eq("room",S.code);
   const rows=S.players.map((p,i)=>{const c=g.cards[i];const k={role:c.role,goal:c.goal};if(c.how)k.how=c.how;if(c.partner)k.partner=c.partner;return {room:S.code,player_uid:p.uid,card:k}});
-  let e=(await sb.from("cards").insert(rows)).error;if(e)return say(e.message);
+  let e=(await sb.from("cards").insert(rows)).error;
+  if(e&&/duplicate key/i.test(e.message)){ // بطاقات القضية القديمة لسه موجودة: نكتب فوقها بدل ما نضيف
+   e=null;
+   for(const r of rows){const u=await sb.from("cards").update({card:r.card}).eq("room",S.code).eq("player_uid",r.player_uid);if(u.error){e=u.error;break}}
+  }
+  if(e)return say(e.message);
   const mu=g.mafia.map(i=>S.players[i].uid);
   const roles=S.players.map((p,i)=>({uid:p.uid,name:p.name,role:g.cards[i].role,job:g.profiles[i].job,motive:g.profiles[i].motive}));
   const profiles={};S.players.forEach((p,i)=>{profiles[p.uid]={job:g.profiles[i].job,motive:g.profiles[i].motive}});
   const truth={...g.truth,clues:g.clues,culprit_uid:S.players[g.culprit].uid,mafia_uids:mu,roles};
-  e=(await sb.from("secrets").insert({room:S.code,truth})).error;if(e)return say(e.message);
+  e=(await sb.from("secrets").insert({room:S.code,truth})).error;
+  if(e&&/duplicate key/i.test(e.message)){e=(await sb.from("secrets").update({truth}).eq("room",S.code)).error}
+  if(e)return say(e.message);
   const pb={phase:"play",crime:g.crime,crimeName:g.crimeName,title:g.title,place:g.place,opening:g.opening,setting:g.setting,level:lvl,mafia:mf,mafiaKnow:know,profiles,
    clues:[{type:g.clues[0].type,title:g.clues[0].title,text:g.clues[0].text}],nclues:1,total:g.clues.length,round:0,out:[],voteRound:0,suspects:S.players.map(p=>p.uid),tie:false,lastOut:null,noElim:false};
   e=(await sb.from("rooms").update({status:"play",pub:pb}).eq("code",S.code)).error;if(e)return say(e.message);
