@@ -10,6 +10,7 @@ const say=m=>{const d=document.createElement('div');d.className='toast';d.textCo
 const MAXP=20, MINP=4;
 document.title=GAME_NAME;
 const bgEl=document.createElement('div');bgEl.id='bg';bgEl.innerHTML='<div class="sky"></div><div class="skyline"></div><div class="fog f1"></div><div class="fog f2"></div><div class="rain"></div><div class="vig"></div>';document.body.prepend(bgEl);document.body.dataset.scene='noir';
+const crimeEl=document.createElement('div');crimeEl.id='crime';document.body.appendChild(crimeEl);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const isHost=()=>!!(S.room&&S.room.host_uid===S.uid);
 const pname=u=>{const p=S.players.find(x=>x.uid===u);return p?p.name:"؟"};
@@ -88,7 +89,7 @@ const A={
   const profiles={};S.players.forEach((p,i)=>{profiles[p.uid]={job:g.profiles[i].job,motive:g.profiles[i].motive}});
   const truth={...g.truth,clues:g.clues,culprit_uid:S.players[g.culprit].uid,mafia_uids:mu,roles};
   e=(await sb.from("secrets").insert({room:S.code,truth})).error;if(e)return say(e.message);
-  const pb={phase:"brief",title:g.title,place:g.place,opening:g.opening,setting:g.setting,level:lvl,mafia:mf,mafiaKnow:know,profiles,
+  const pb={phase:"brief",crime:g.crime,crimeName:g.crimeName,title:g.title,place:g.place,opening:g.opening,setting:g.setting,level:lvl,mafia:mf,mafiaKnow:know,profiles,
    clues:[],nclues:0,total:g.clues.length,round:0,out:[],voteRound:0,suspects:S.players.map(p=>p.uid),tie:false,lastOut:null,noElim:false};
   e=(await sb.from("rooms").update({status:"play",pub:pb}).eq("code",S.code)).error;if(e)return say(e.message);
   S.card=null;S.truth=null;S.votes=[];S.myVote=null;S.showCard=false;refresh(true)},
@@ -205,7 +206,8 @@ function draw(){
    (isHost()?`<button class="btn red" onclick="F13.again()">🔁 قضية جديدة بنفس اللاعبين</button>`:`<div class="hint center">صاحب الغرفة يقدر يبدأ قضية جديدة.</div>`)+
    `<button class="btn alt" onclick="F13.leave()">خروج</button>`
  }
- {const sc=SCENES[p.setting]?p.setting:'noir';document.body.dataset.scene=(S.room&&S.room.status!=='lobby')?sc:'noir';const md=(SCENES[sc]||{}).m;if(md&&S.room&&S.room.status!=='lobby'&&p.phase!=='end')h=h.replace('</h2>','</h2><div class="mood">'+md+'</div>')}
+ document.body.dataset.crime=(S.room&&S.room.status!=='lobby'&&p.crime)?p.crime:'';
+{const sc=SCENES[p.setting]?p.setting:'noir';document.body.dataset.scene=(S.room&&S.room.status!=='lobby')?sc:'noir';const md=(SCENES[sc]||{}).m;if(md&&S.room&&S.room.status!=='lobby'&&p.phase!=='end')h=h.replace('</h2>','</h2><div class="mood">'+md+'</div>')}
  app.innerHTML=h;
 }
 window.addEventListener("load",()=>{init().then(()=>{if(S.code)sub()})});
