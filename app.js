@@ -36,9 +36,9 @@ async function refresh(force){
   if(isHost()&&!S.truth){const t=await sb.from("secrets").select("truth").eq("room",S.code).maybeSingle();S.truth=t.data?t.data.truth:null}
   const ph=pub().phase;
   if(ph==="vote"){
-   if(isHost()){const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().voteRound);S.votes=v.data||[]}
-   else{const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().voteRound).eq("voter_uid",S.uid).maybeSingle();S.myVote=v.data?v.data.target_uid:null}
-  }
+   if(isHost()){const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().round);S.votes=v.data||[]}
+   else{const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().round).eq("voter_uid",S.uid).maybeSingle();S.myVote=v.data?v.data.target_uid:null}
+  }else{S.myVote=null;S.votes=[]}
  }
  const sig=JSON.stringify([S.room,S.players.map(x=>x.uid),S.card?1:0,S.truth?1:0,S.votes.length,S.myVote]);
  if(sig!==lastSig){lastSig=sig;draw()}
@@ -94,27 +94,24 @@ const A={
  // ---------- الكشف عن دليل ----------
  async reveal(){
   if(!isHost()||!S.truth)return;
-  const p=pub(),i=(p.clues||[]).length;if(i>=S.truth.clues.length)return say("مفيش أدلة جديدة، كمّلوا باللي عندكم");
-  const c=S.truth.clues[i];
-  await A.upd({phase:"play",clues:[...(p.clues||[]),{type:c.type,title:c.title,text:c.text}],nclues:i+1,round:i,tie:false,lastOut:null,noElim:false})
+  const p=pub(),first=p.phase==="brief",i=(p.clues||[]).length,cl=[...(p.clues||[])];
+  if(i<S.truth.clues.length){const c=S.truth.clues[i];cl.push({type:c.type,title:c.title,text:c.text})}
+  await A.upd({phase:"play",clues:cl,nclues:cl.length,round:first?0:(p.round||0)+1,tie:false,lastOut:null,noElim:false,lastRole:""})
  },
- async openVote(){if(!isHost())return;await A.upd({phase:"vote",voteRound:(pub().voteRound||0)+1,tie:false})},
- async vote(t){const p=pub();if(!el(p).includes(S.uid))return;const r=await sb.from("votes").upsert({room:S.code,round:p.voteRound,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"});if(r.error)return say(r.error.message);S.myVote=t;draw()},
+ async openVote(){if(!isHost())return;if(pub().phase==="vote")return;await A.upd({phase:"vote",tie:false,lastOut:null,noElim:false,lastRole:""})},
+ async vote(t){const p=pub();if(!el(p).includes(S.uid))return;if(S.myVote)return say("صوتك اتسجل في الجولة دي");const r=await sb.from("votes").upsert({room:S.code,round:p.round,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"});if(r.error)return say(r.error.message);S.myVote=t;draw()},
  // ---------- الفرز ----------
  async tally(){
   if(!isHost())return;
   const p=pub(),al=alive(p),jury=al.length===2;
   const voters=jury?(p.out||[]):al;
-  const v=(await sb.from("votes").select("*").eq("room",S.code).eq("round",p.voteRound)).data||[];
+  const v=(await sb.from("votes").select("*").eq("room",S.code).eq("round",p.round)).data||[];
   const c={};v.forEach(x=>{if(voters.includes(x.voter_uid)&&al.includes(x.target_uid)&&x.voter_uid!==x.target_uid)c[x.target_uid]=(c[x.target_uid]||0)+1});
   const mx=Math.max(0,...Object.values(c));
   if(mx===0)return say(jury?"لسه محدش من اللي برا صوّت":"لسه محدش صوّت");
   const top=Object.keys(c).filter(k=>c[k]===mx);
   if(top.length>1){
-   await sb.from("votes").delete().eq("room",S.code).eq("round",p.voteRound);
-   if(jury)return A.upd({tie:true,tieNames:top.map(pname),voteRound:p.voteRound+1});
-   if(!p.tie)return A.upd({tie:true,tieNames:top.map(pname),voteRound:p.voteRound+1});
-   return A.upd({phase:"result",tie:true,noElim:true,lastOut:null,tieNames:top.map(pname)})
+   return A.upd({phase:"result",tie:true,noElim:true,lastOut:null,lastRole:"",tieNames:top.map(pname)})
   }
   const out=top[0],T=S.truth,mu=T.mafia_uids||[T.culprit_uid];
   const outRole=((T.roles||[]).find(r=>r.uid===out)||{}).role||"بريء";
@@ -174,7 +171,7 @@ function draw(){
   const al=alive(p);
   h=head(esc(p.title)+" · الجولة "+((p.round||0)+1))+`<div class="hint">المتبقي (${al.length}): ${al.map(pname).map(esc).join("، ")}</div>`;
   if(p.phase==="result"){
-   if(p.noElim)h+=`<div class="card warn">تعادل تاني: محدش خرج من الجولة دي.</div>`;
+   if(p.noElim)h+=`<div class="card warn">تعادل في الأصوات (${(p.tieNames||[]).map(esc).join("، ")}): محدش خرج من الجولة دي. الجولة الجاية بتبدأ بتصويت جديد.</div>`;
    else h+=`<div class="card big">تم إخراج <b>${esc(pname(p.lastOut))}</b> من التحقيق.<div class="hint">وكان: <b>${esc(p.lastRole||'')}</b></div></div>`;
   }
   h+=cluesHTML(p);
@@ -182,14 +179,18 @@ function draw(){
   h+=myCard();
   if(S.showProfiles)h+=profilesHTML(p)+`<button class="btn alt" onclick="F13.toggle('showProfiles')">إخفاء الملفات</button>`;
   else h+=`<button class="btn alt" onclick="F13.toggle('showProfiles')">📁 الملفات المكشوفة للكل</button>`;
-  if(isHost())h+=`<div class="card">${(p.clues||[]).length<p.total?`<button class="btn" onclick="F13.reveal()">▶️ الجولة الجاية (دليل جديد)</button><div class="hint">فاضل ${p.total-(p.clues||[]).length} أدلة</div>`:`<div class="hint">الأدلة خلصت. كمّلوا باللي عندكم.</div>`}<button class="btn red" onclick="F13.openVote()">🛑 افتح التصويت</button></div>`
-  else h+=`<div class="hint center">صاحب الغرفة هو اللي بيفتح التصويت.</div>`
+  if(isHost()){
+   if(p.phase==="result")h+=`<div class="card"><button class="btn" onclick="F13.reveal()">▶️ الجولة الجاية${(p.clues||[]).length<p.total?" (دليل جديد)":""}</button><div class="hint">${(p.clues||[]).length<p.total?`فاضل ${p.total-(p.clues||[]).length} أدلة`:"الأدلة خلصت. كمّلوا باللي عندكم."}</div></div>`
+   else h+=`<div class="card"><button class="btn red" onclick="F13.openVote()">🛑 إنهاء الجولة وفتح التصويت</button><div class="hint">التصويت إجباري كل جولة: مفيش جولة جديدة قبل ما التصويت يتقفل وتتعلن النتيجة.</div></div>`
+  }
+  else h+=`<div class="hint center">${p.phase==="result"?"مستنيين صاحب الغرفة يفتح الجولة الجاية...":"صاحب الغرفة هو اللي بينهي الجولة ويفتح التصويت."}</div>`
  }else if(p.phase==="vote"){
   const al=alive(p),jury=al.length===2,me=el(p).includes(S.uid);
   h=head(jury?"🗳️ تصويت النهاية":"🗳️ التصويت")+(p.tie?`<div class="card warn">تعادل. كل واحد من المتعادلين يدافع 30 ثانية وبعدين صوتوا تاني.</div>`:"");
-  if(jury)h+=`<div class="hint">لو حصل تعادل في تصويت النهاية، بيتعاد التصويت لحد ما يتحسم. مفيش فوز بالتعادل.</div><div class="hint">آخر اتنين: ${al.map(pname).map(esc).join(" و ")}. اللي خرجوا من اللعبة بس هما اللي يصوّتوا.</div>`;
+  if(jury)h+=`<div class="hint">لو حصل تعادل في تصويت النهاية، محدش بيخرج في الجولة دي، والجولة الجاية فيها تصويت جديد. مفيش فوز بالتعادل.</div><div class="hint">آخر اتنين: ${al.map(pname).map(esc).join(" و ")}. اللي خرجوا من اللعبة بس هما اللي يصوّتوا.</div>`;
   if(!me)h+=`<div class="card">${jury?"إنت من آخر اتنين، القرار في إيد اللي برا.":"إنت خارج اللعبة. اتفرج."}</div>`;
-  else h+=`<div class="hint">صوتك سري. اختار الأكتر شكًا.</div><div class="card">${al.filter(u=>u!==S.uid).map(u=>`<div class="vote"><span>${esc(pname(u))}</span><button class="btn ${S.myVote===u?'':'alt'}" onclick="F13.vote('${u}')">${S.myVote===u?'✔ صوتك':'صوّت'}</button></div>`).join("<hr>")}</div>`;
+  else if(S.myVote)h+=`<div class="card">✔ صوتك اتسجل في الجولة دي${jury?"":" لـ "+esc(pname(S.myVote))}.<div class="hint">صوت واحد بس في كل جولة، ومينفعش تغيّره.</div></div>`;
+  else h+=`<div class="hint">صوتك سري. اختار الأكتر شكًا. صوت واحد في كل جولة.</div><div class="card">${al.filter(u=>u!==S.uid).map(u=>`<div class="vote"><span>${esc(pname(u))}</span><button class="btn alt" onclick="F13.vote('${u}')">صوّت</button></div>`).join("<hr>")}</div>`;
   if(isHost())h+=`<div class="card">وصلت ${S.votes.length} صوت<div class="hint">عدد اللي ليهم حق التصويت: ${el(p).length}</div></div><button class="btn red" onclick="F13.tally()">🛑 اقفل التصويت وأعلن النتيجة</button>`;
   h+=cluesHTML(p)
  }else if(p.phase==="end"){
