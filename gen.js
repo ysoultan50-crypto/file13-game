@@ -51,6 +51,9 @@ function build(players,opts,seed){
  const tHandA=tInc-6, tHandB=tInc+9;      // بطاقة O عند H
  const tDisc=tInc+35+Math.floor(r()*20);
  const item=pick(S.items,r);
+ const CR=pick(["theft","theft","theft","blackmail","sabotage","horror","murder"],r);
+ const CRN={theft:"سرقة",blackmail:"ابتزاز",sabotage:"تخريب",horror:"اختفاء غامض",murder:"جريمة قتل"}[CR];
+ const VICTIM="صاحب المكان";
  // وظائف: C وP من وظائف الكود (مختلفين) عشان الوظيفة ما تفضحش الجاني
  const cj=shuffle(S.codeJobs,r);
  const jobs={};
@@ -116,14 +119,21 @@ function build(players,opts,seed){
  });
  const truth={
   culprit:M===2?nm(C)+' و'+nm(C2):nm(C),
-  how:nm(C)+" عرف إن "+S.power+" هتتفصل من "+fmt(tOff)+" ل"+fmt(tOn)+" بسبب "+S.powerWhy+"، وطلب "+S.token+" بتاعة "+nm(O)+" من "+nm(H)+" أثناء إعادة برمجتها، ودخل "+S.roomShort+" الساعة "+fmt(tInc)+" وفتح "+S.store+" وبدّل "+item+" ب"+S.replica+". "+nm(P)+" كان بيطلب النسخة لأسباب تأمين وبقى مشتبه فيه ظلمًا.",
+  how:"("+CRN+") "+nm(C)+" عرف إن "+S.power+" هتتفصل من "+fmt(tOff)+" ل"+fmt(tOn)+" بسبب "+S.powerWhy+"، وطلب "+S.token+" بتاعة "+nm(O)+" من "+nm(H)+" أثناء إعادة برمجتها، ودخل "+S.roomShort+" الساعة "+fmt(tInc)+" وفتح "+S.store+" وبدّل "+item+" ب"+S.replica+". "+nm(P)+" كان بيطلب النسخة لأسباب تأمين وبقى مشتبه فيه ظلمًا.",
   why:nm(C)+" دافعه: "+motiveOf[C]+". وده اللي خلاه يستغل الفرصة."+(M===2?" شريكه "+nm(C2)+" كان بيشتت الانتباه ويغطي عليه وقت التنفيذ، وده اللي خلّى النداء والسجل يبانوا متضاربين.":""),
   timeline:fmt(tLeave)+" "+nm(O)+" يغادر. "+fmt(tHandA)+" البطاقة عند "+nm(H)+". "+fmt(tOff)+" انقطاع الكاميرات. "+fmt(tInc)+" فتح الباب بالبطاقة. "+fmt(tOn)+" عودة الكاميرات. "+fmt(tHandB)+" البطاقة ترجع. "+fmt(tDisc)+" اكتشاف الاختفاء.",
   explain:clues.map(c=>c.title+": "+c.text+" (يشير إلى: "+who([...new Set(c.points)])+")"),
   twist:"الدليل الثالث بيخلي "+nm(O)+" مشتبهًا فيه، لكن الدليل الرابع بيعيد تفسيره: البطاقة كانت عند "+nm(H)+" وقت الفتح. وكمان "+nm(P)+" بيبان مريب بسبب الفاتورة، بس ده سره هو وليس الجريمة."
  };
- const opening="في "+S.place+"، وأثناء "+S.event+"، اختفى/اختفت "+item+" من "+S.room+". الاختفاء اتاكتشف الساعة "+fmt(tDisc)+". مفيش كسر ولا تلف. والمشتبه بهم كلهم كانوا في المكان تلك الليلة.";
- return {seed,setting:S.id,title:"قضية "+S.place.split(" ")[0]+" - "+item,place:S.place,type:"سرقة",item,opening,profiles,cards,mafia,truth,clues:clues.map(c=>({type:c.type,title:c.title,text:c.text})),culprit:C,mafia,mafiaKnow:MK,players:players.map(p=>p.name)};
+ const openTxt={
+  theft:"في "+S.place+"، وأثناء "+S.event+"، اختفى "+item+" من "+S.room+". الاختفاء اتاكتشف الساعة "+fmt(tDisc)+". مفيش كسر ولا تلف. والمشتبه بهم كلهم كانوا في المكان الليلة دي.",
+  blackmail:"في "+S.place+"، وأثناء "+S.event+"، اختفى من "+S.room+" ظرف مقفول فيه أوراق تخص "+VICTIM+"، ومكانه كان فيه ظرف فاضي. الاكتشاف كان الساعة "+fmt(tDisc)+". مفيش كسر ولا تلف. وكل المشتبه بهم كانوا في المكان الليلة دي.",
+  sabotage:"في "+S.place+"، وأثناء "+S.event+"، اتخرب "+item+" اللي كان في "+S.room+"، واتحط مكانه نسخة باينة إنها مش الأصلية. الاكتشاف كان الساعة "+fmt(tDisc)+". مفيش كسر في الأبواب. وكل المشتبه بهم كانوا في المكان الليلة دي.",
+  horror:"في "+S.place+"، وأثناء "+S.event+"، اختفى "+item+" من "+S.room+" المقفولة من جوه، والباب كان مقفول من جوه. الاكتشاف كان الساعة "+fmt(tDisc)+". مفيش أي أثر لدخول حد. وكل المشتبه بهم كانوا في المكان الليلة دي.",
+  murder:"في "+S.place+"، وأثناء "+S.event+"، اتلقى "+VICTIM+" ميت في "+S.room+"، والسلاح اللي كان في المكان ("+item+") اختفى واتحط مكانه نسخة. الاكتشاف كان الساعة "+fmt(tDisc)+". مفيش كسر ولا تلف. وكل المشتبه بهم كانوا في المكان الليلة دي."
+ }[CR];
+ const opening=openTxt;
+ return {seed,setting:S.id,crime:CR,crimeName:CRN,title:"قضية "+CRN+" - "+S.place.split(" ")[0],place:S.place,type:"سرقة",item,opening,profiles,cards,mafia,truth,clues:clues.map(c=>({type:c.type,title:c.title,text:c.text})),culprit:C,mafia,mafiaKnow:MK,players:players.map(p=>p.name)};
 }
 window.generateCase=function(players,seed,opts){
  seed=seed||Math.floor(Math.random()*1e9);
