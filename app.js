@@ -124,7 +124,7 @@ const A={
   if(mafLeft===0)return A.finish("innocent",outs,outRole);
   if(jury)return A.finish("mafia",outs,outRole);
   const cl2=nxClue(p);
-  return A.upd({phase:"result",out:outs,lastOut:out,lastRole:outRole,tie:false,noElim:false,revote:false,clues:cl2.list,nclues:cl2.list.length,round:(p.round||0)+1,newClue:cl2.added})
+  return A.upd({phase:"result",out:outs,lastOut:out,lastRole:outRole,outRoles:{...(p.outRoles||{}),[out]:outRole},tie:false,noElim:false,revote:false,clues:cl2.list,nclues:cl2.list.length,round:(p.round||0)+1,newClue:cl2.added})
  },
  async finish(win,outs,lastRole){
   const T=S.truth,p=pub();
@@ -134,7 +134,7 @@ const A={
  async again(){if(!isHost())return;await sb.from("rooms").update({status:"lobby",pub:{level:pub().level||'medium',mafia:pub().mafia||1,mafiaKnow:pub().mafiaKnow!==false}}).eq("code",S.code);await sb.from("votes").delete().eq("room",S.code);S.card=null;S.truth=null;S.myVote=null;S.votes=[];S.showCard=false;refresh(true)},
  toggle(k){S[k]=!S[k];draw()}
 };
-function el(p){const al=alive(p);return al.length===2?(p.out||[]):al}
+function el(p){const al=alive(p);return al.length===2?(p.out||[]).filter(u=>(p.outRoles||{})[u]!=='مافيوزي'):al}
 window.F13=A;
 function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):"";return ex+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div><h2>${t}</h2>`}
 function myCard(){
@@ -189,8 +189,9 @@ function draw(){
  }else if(p.phase==="vote"){
   const al=alive(p),jury=al.length===2,me=el(p).includes(S.uid);
   h=head(jury?"🗳️ تصويت النهاية":"🗳️ التصويت")+(p.revote?`<div class="card warn">تعادل في التصويت: إعادة تصويت مرة واحدة بدون دليل جديد. لو تعادل تاني، محدش بيخرج والجولة اللي بعدها بتبدأ بدليل جديد.</div>`:"");
-  if(jury)h+=`<div class="hint">لو حصل تعادل في تصويت النهاية، محدش بيخرج في الجولة دي، والجولة الجاية فيها تصويت جديد. مفيش فوز بالتعادل.</div><div class="hint">آخر اتنين: ${al.map(pname).map(esc).join(" و ")}. اللي خرجوا من اللعبة بس هما اللي يصوّتوا.</div>`;
-  if(!me)h+=`<div class="card">${jury?"إنت من آخر اتنين، القرار في إيد اللي برا.":"إنت خارج اللعبة. اتفرج."}</div>`;
+  if(jury)h+=`<div class="hint">لو حصل تعادل في تصويت النهاية، محدش بيخرج في الجولة دي، والجولة الجاية فيها تصويت جديد. مفيش فوز بالتعادل.</div><div class="hint">آخر اتنين: ${al.map(pname).map(esc).join(" و ")}. اللي خرجوا من اللعبة بس هما اللي يصوّتوا، ما عدا المافيوزي اللي خرج.</div>`;
+  if(!me){const fin=al.includes(S.uid),outd=(p.out||[]).includes(S.uid);
+   h+=`<div class="card">${jury&&fin?"إنت من آخر اتنين، القرار في إيد اللي برا.":jury&&outd?"إنت خرجت كمان، والمافيوزي اللي خرج مش بيصوّت في تصويت النهاية. اتفرج.":"إنت خارج اللعبة. اتفرج."}</div>`}
   else h+=`<div class="hint">صوتك سري. اختار الأكتر شكًا. صوت واحد محسوب، وتقدر تغيّره لحد ما النتيجة تتعلن.</div><div class="card">${al.filter(u=>u!==S.uid).map(u=>`<div class="vote"><span>${esc(pname(u))}</span><button class="btn ${S.myVote===u?'':'alt'}" onclick="F13.vote('${u}')">${S.myVote===u?'✔ صوتك':'صوّت'}</button></div>`).join("<hr>")}</div>`;
   if(isHost())h+=`<div class="card">وصلت ${S.votes.length} صوت<div class="hint">عدد اللي ليهم حق التصويت: ${el(p).length}</div></div><button class="btn red" onclick="F13.tally()">🛑 اقفل التصويت وأعلن النتيجة</button>`;
   h+=cluesHTML(p)
