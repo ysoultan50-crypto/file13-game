@@ -36,7 +36,8 @@ function build(players,opts,seed){
  const r=rng(seed), S=pick(SETTINGS,r);
  const n=players.length; // n>=4
  const LV=(opts&&opts.level)||'medium';
- const M=(opts&&opts.mafia===2&&n>=5)?2:1;
+ const M=(opts&&opts.mafia===2&&n>=7)?2:1;
+ const MK=!(opts&&opts.mafiaKnow===false);
  const order=shuffle(players.map((p,i)=>i),r);
  const C=order[0], O=order[1], H=order[2], P=order.length>3?order[3]:order[2], rest=order.slice(4);
  const C2=M===2?rest[0]:-1;
@@ -106,13 +107,11 @@ function build(players,opts,seed){
  const profiles=players.map((p,i)=>({name:nm(i),job:jobs[i],motive:motiveOf[i]}));
  const cards=players.map((p,i)=>{
   const isM=mafia.includes(i);
-  const base={role:isM?"مافيوزي":"بريء",goal:pick(GOALS,r)};
-  if(i===O)base.knows=S.token+" بتاعتك اتسلمت ل"+nm(H)+" لإعادة البرمجة، وإنت ما دخلتش "+S.roomShort+" بعد "+fmt(tLeave)+".";
-  else if(i===H)base.knows=(P===H?"إنت كمان اللي وقعت أمر الصيانة والفاتورة السرية ل"+S.replica+" وطُلب منك السرية. ":"")+"استلمت "+S.token+" بتاعة "+nm(O)+" لإعادة البرمجة وشفت مين دخل المكتب. وكمان سلّمتها لزميل من غير تسجيل رسمي، وده مخالف للقواعد.";
-  else if(i===P)base.knows="إنت اللي وقعت أمر الصيانة والفاتورة السرية ل"+S.replica+" وطُلب منك السرية، وإنت عارف مكان التخزين.";
-  else if(i===C)base.knows="إنت اللي أخدت "+item+" بنفسك. استغليت انقطاع "+S.power+" ودخلت "+S.roomShort+" ب"+S.token+" بتاعة "+nm(O)+" وبدلت الأصلي ب"+S.replica+". مهمتك تمنع الشك عنك."+(M===2?" شريكك المافيوزي: "+nm(C2)+".":"");
-  else if(i===C2)base.knows="إنت مافيوزي ومساعد. شريكك "+nm(C)+" أخد "+item+"، وإنت كنت بتراقب المكتب وتشتت الانتباه. مهمتك تحمي شريكك وتمنع الشك عنكم.";
-  else base.knows="شفت حاجات عادية في الليلة، ومش عارف إن الحدث مرتبط بحد معين.";
+  const base={role:isM?"مافيوزي":"بريء",goal:isM?"خلي الشك يبعد عنك وخليهم يطردوا حد بريء.":"اكتشف مين المافيوزي قبل ما اللعبة تخلص."};
+  if(isM){
+   base.how="إنت اللي أخدت "+item+" بنفسك. استغليت انقطاع "+S.power+" من "+fmt(tOff)+" ل"+fmt(tOn)+" بسبب "+S.powerWhy+"، ودخلت "+S.roomShort+" ب"+S.token+" بتاعة "+nm(O)+" الساعة "+fmt(tInc)+"، وبدلت الأصلي ب"+S.replica+" وحطيته في "+S.store+".";
+   if(M===2&&MK)base.partner=nm(i===C?C2:C);
+  }
   return base;
  });
  const truth={
@@ -124,7 +123,7 @@ function build(players,opts,seed){
   twist:"الدليل الثالث بيخلي "+nm(O)+" مشتبهًا فيه، لكن الدليل الرابع بيعيد تفسيره: البطاقة كانت عند "+nm(H)+" وقت الفتح. وكمان "+nm(P)+" بيبان مريب بسبب الفاتورة، بس ده سره هو وليس الجريمة."
  };
  const opening="في "+S.place+"، وأثناء "+S.event+"، اختفى/اختفت "+item+" من "+S.room+". الاختفاء اتاكتشف الساعة "+fmt(tDisc)+". مفيش كسر ولا تلف. والمشتبه بهم كلهم كانوا في المكان تلك الليلة.";
- return {seed,setting:S.id,title:"قضية "+S.place.split(" ")[0]+" - "+item,place:S.place,type:"سرقة",item,opening,profiles,cards,mafia,truth,clues:clues.map(c=>({type:c.type,title:c.title,text:c.text})),culprit:C,mafia,players:players.map(p=>p.name)};
+ return {seed,setting:S.id,title:"قضية "+S.place.split(" ")[0]+" - "+item,place:S.place,type:"سرقة",item,opening,profiles,cards,mafia,truth,clues:clues.map(c=>({type:c.type,title:c.title,text:c.text})),culprit:C,mafia,mafiaKnow:MK,players:players.map(p=>p.name)};
 }
 window.generateCase=function(players,seed,opts){
  seed=seed||Math.floor(Math.random()*1e9);
