@@ -17,6 +17,7 @@ const pname=u=>{const p=S.players.find(x=>x.uid===u);return p?p.name:"؟"};
 const pub=()=>(S.room&&S.room.pub)||{};
 const alive=p=>(p.suspects||[]).filter(u=>!(p.out||[]).includes(u));
 const LVN={easy:'سهل',medium:'متوسط',hard:'صعب'};
+const splitOf=c=>Object.keys(c).map(k=>({uid:k,count:c[k]})).sort((a,b)=>b.count-a.count);
 async function init(){
  let {data:{session}}=await sb.auth.getSession();
  if(!session){const r=await sb.auth.signInAnonymously();if(r.error){S.err="تعذر الاتصال: "+r.error.message;draw();return}session=r.data.session}
@@ -132,7 +133,7 @@ const A={
   if(top.length>1){
    if(!p.revote)return A.upd({phase:"vote",revote:true,tie:true,tieNames:top.map(pname),voteRound:(p.voteRound||0)+1});
    const cl2=nxClue(p);
-   return A.upd({phase:"result",tie:true,noElim:true,lastOut:null,lastRole:"",revote:false,tieNames:top.map(pname),clues:cl2.list,nclues:cl2.list.length,round:(p.round||0)+1,newClue:cl2.added})
+   return A.upd({phase:"result",tie:true,noElim:true,lastOut:null,lastRole:"",revote:false,tieNames:top.map(pname),split:splitOf(c),clues:cl2.list,nclues:cl2.list.length,round:(p.round||0)+1,newClue:cl2.added})
   }
   const out=top[0],T=S.truth,mu=T.mafia_uids||[T.culprit_uid];
   const outRole=((T.roles||[]).find(r=>r.uid===out)||{}).role||"بريء";
@@ -141,7 +142,7 @@ const A={
   if(mafLeft===0)return A.finish("innocent",outs,outRole);
   if(jury)return A.finish("mafia",outs,outRole);
   const cl2=nxClue(p);
-  return A.upd({phase:"result",out:outs,lastOut:out,lastRole:outRole,outRoles:{...(p.outRoles||{}),[out]:outRole},tie:false,noElim:false,revote:false,clues:cl2.list,nclues:cl2.list.length,round:(p.round||0)+1,newClue:cl2.added})
+  return A.upd({phase:"result",out:outs,lastOut:out,lastRole:outRole,split:splitOf(c),outRoles:{...(p.outRoles||{}),[out]:outRole},tie:false,noElim:false,revote:false,clues:cl2.list,nclues:cl2.list.length,round:(p.round||0)+1,newClue:cl2.added})
  },
  async finish(win,outs,lastRole){
   const T=S.truth,p=pub();
@@ -159,9 +160,12 @@ function myCard(){
  const m=S.card.role==='مافيوزي';
  return (S.showCard?`<div class="card ${m?'secret':''}"><b class="big">${m?'😈 إنت المافيوزي':'🕵️ إنت بريء'}</b>${m&&S.card.how?`<br><b>اللي عملته:</b> ${esc(S.card.how)}`:''}${m&&S.card.partner?`<br><b>شريكك:</b> ${esc(S.card.partner)}`:''}${!m?`<br>مهمتك: تعرف مين المافيوزي وتطرده بالتصويت.`:''}<br><b>هدفك:</b> ${esc(S.card.goal||'')}</div><button class="btn alt" onclick="F13.toggle('showCard')">إخفاء بطاقتي</button>`:`<button class="btn" onclick="F13.toggle('showCard')">🔒 اعرض بطاقتي (سرية)</button>`)
 }
+function splitHTML(p){const sp=p.split||[];if(!sp.length)return "";
+ const mx=Math.max(...sp.map(x=>x.count))||1;
+ return `<div class="split"><div class="hint">توزيع الأصوات: عدد بس، من غير أسماء</div>${sp.map(x=>`<div class="srow"><span class="sname">${esc(pname(x.uid))}</span><span class="strack"><span class="sfill" style="width:${Math.max(8,Math.round(x.count/mx*100))}%"></span></span><b>${x.count}</b></div>`).join("")}</div>`}
 function profilesHTML(p){
  const pr=p.profiles||{};
- return `<h3>الملفات المكشوفة للكل</h3><div class="card">${S.players.filter(x=>(p.suspects||[]).includes(x.uid)).map(x=>{const q=pr[x.uid]||{};const outd=(p.out||[]).includes(x.uid);return `<div class="prof"><b>${esc(x.name)}</b>${outd?' <span class="hint">(خرج)</span>':''}<br><span class="hint">الوظيفة:</span> ${esc(q.job||'')}<br><span class="hint">سبب الشك:</span> ${esc(q.motive||'')}</div>`}).join("<hr>")}</div>`
+ return `<h3>الملفات المكشوفة للكل</h3><div class="card">${S.players.filter(x=>(p.suspects||[]).includes(x.uid)).map(x=>{const q=pr[x.uid]||{};const outd=(p.out||[]).includes(x.uid);return `<div class="prof${outd?' dim':''}"><b>${esc(x.name)}</b>${outd?' <span class="hint">(خرج)</span>':''}<br><span class="hint">الوظيفة:</span> ${esc(q.job||'')}<br><span class="hint">سبب الشك:</span> ${esc(q.motive||'')}</div>`}).join("<hr>")}</div>`
 }
 function openHTML(p){if(!p.opening)return"";return `<details class="card big" ${((p.round||0)===0)?"open":""}><summary>📖 ملخص القضية: إيه اللي حصل</summary><div style="margin-top:8px">${esc(p.opening)}</div></details>`}
 function cluesHTML(p){
@@ -192,7 +196,8 @@ function draw(){
   h=head(esc(p.title)+" · الجولة "+((p.round||0)+1))+`<div class="hint">المتبقي (${al.length}): ${al.map(pname).map(esc).join("، ")}</div>`;
   if(p.phase==="result"){
    if(p.noElim)h+=`<div class="card warn">تعادل تاني في نفس الجولة (${(p.tieNames||[]).map(esc).join("، ")}): محدش خرج. ${p.newClue?"وصل دليل جديد تحت، والجولة الجاية بتبدأ بتصويت جديد.":"الأدلة خلصت، والجولة الجاية بتبدأ بتصويت جديد."}</div>`;
-   else h+=`<div class="card big">تم إخراج <b>${esc(pname(p.lastOut))}</b> من التحقيق.<div class="hint">وكان: <b>${esc(p.lastRole||'')}</b></div></div>`;
+   else{const isMaf=(p.lastRole||"")==="مافيوزي";
+    h+=`<div class="card big reveal"><div class="stamp">خرج من التحقيق</div><div class="outname dim">${esc(pname(p.lastOut))}</div><div class="rolebadge ${isMaf?'maf':'inn'}">${isMaf?'😈 مافيوزي':'🕵️ بريء'}</div>${splitHTML(p)}</div>`;}
   }
   h+=openHTML(p)+cluesHTML(p);
   if(al.length===2)h+=`<div class="card warn">بقى فيه اتنين بس. كل اللي خرجوا بيرجعوا يصوّتوا بين الاتنين.</div>`;
