@@ -190,3 +190,54 @@ body.hasbar #app{padding-bottom:104px}
 #splash img{width:100%;height:100%;object-fit:cover;animation:splashIn 2.1s ease forwards}
 @keyframes splashHide{to{opacity:0;visibility:hidden}}
 @keyframes splashIn{from{transform:scale(1.06);opacity:.35}to{transform:scale(1);opacity:1}}
+
+/* ===== ending bundle (v23): verdict banner, timeline rail, clue walkthrough, role flip cards ===== */
+.verdict{position:relative;overflow:hidden;border-radius:16px;padding:26px 16px 20px;margin:12px 0;text-align:center;border:1px solid #262c3a;background:linear-gradient(180deg,rgba(20,24,34,.94),rgba(13,15,20,.94))}
+.verdict.inn{border-color:#2e5b3a;box-shadow:0 0 32px rgba(70,180,110,.14)}
+.verdict.maf{border-color:#5b2e2e;box-shadow:0 0 32px rgba(200,60,60,.16)}
+.vstamp{display:inline-block;border:3px solid var(--accent,#f2c14e);color:var(--accent,#f2c14e);font-weight:800;padding:4px 14px;border-radius:8px;font-size:14px;transform:rotate(-6deg);animation:stampin .5s .2s ease-out both}
+.verdict.maf .vstamp{border-color:#e05252;color:#ff8a8a}
+.vtitle{font-size:24px;font-weight:800;margin:12px 0 4px}
+.vsub{color:#9aa0ad;font-size:14px}
+.dust{position:absolute;inset:0;pointer-events:none}
+.dust i{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--accent,#f2c14e);opacity:.35;animation:dustdrift 7s ease-in-out infinite}
+.dust i:nth-child(1){top:18%;right:12%}
+.dust i:nth-child(2){top:64%;right:22%;width:3px;height:3px;animation-delay:1.2s}
+.dust i:nth-child(3){top:30%;right:70%;animation-delay:2.1s}
+.dust i:nth-child(4){top:74%;right:80%;width:3px;height:3px;animation-delay:.6s}
+.dust i:nth-child(5){top:12%;right:45%;width:2px;height:2px;animation-delay:3s}
+.dust i:nth-child(6){top:52%;right:55%;animation-delay:1.8s}
+.dust i:nth-child(7){top:82%;right:38%;width:2px;height:2px;animation-delay:2.6s}
+@keyframes dustdrift{0%,100%{transform:translateY(0);opacity:.18}50%{transform:translateY(-14px);opacity:.5}}
+.trail{position:relative;margin:12px 0;padding-right:18px;border-right:2px solid #262c3a}
+.tstep{position:relative;padding:8px 14px 8px 0}
+.tdot{position:absolute;right:-24px;top:16px;width:10px;height:10px;border-radius:50%;background:var(--accent,#f2c14e);box-shadow:0 0 8px var(--accent,#f2c14e)}
+.ttime{display:inline-block;min-width:74px;color:var(--accent,#f2c14e);font-weight:700;font-size:14px}
+.tevent{color:#e9e6df}
+.walk{margin:12px 0}
+.wstep{background:rgba(20,24,34,.86);border:1px solid #262c3a;border-radius:12px;margin:8px 0;padding:10px 14px}
+.wstep summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wstep summary::-webkit-details-marker{display:none}
+.wstep summary .cico{color:var(--accent,#f2c14e);display:inline-flex}
+.wstep[open]{border-color:var(--accent,#f2c14e)}
+.wbody{margin-top:8px;color:#d8d4c9}
+.hchip{background:#5b2e2e;color:#ff9a8a;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
+.wpts{margin-top:8px;font-size:14px;color:#9aa0ad}
+.wname{display:inline-block;background:#232a3a;border-radius:8px;padding:1px 8px;margin:2px}
+.wname.wculp{background:#3a2a10;color:#f2c14e;font-weight:700}
+.wname.wherr{text-decoration:line-through;opacity:.6}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.fcard{perspective:800px;cursor:pointer;min-height:150px}
+.fcard.outp{opacity:.45}
+.finner{position:relative;width:100%;height:100%;min-height:150px;transition:transform .55s;transform-style:preserve-3d}
+.fcard.flip .finner{transform:rotateY(180deg)}
+.fface{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:14px;border:1px solid #262c3a;background:rgba(20,24,34,.92);padding:14px 12px;display:flex;flex-direction:column;justify-content:center;gap:4px;text-align:center}
+.fback{transform:rotateY(180deg)}
+.fback.maf{border-color:#5b2e2e;background:#1d1416}
+.fname{font-weight:800;font-size:16px}
+.fjob{color:#9aa0ad;font-size:13px}
+.fout{color:#ff8a7a;font-size:12px}
+.fhint{color:#5b6373;font-size:11px;margin-top:6px}
+.frole{font-weight:800;font-size:16px}
+.fmotive{font-size:13px;color:#d8d4c9}
+@media (max-width:380px){.fname{font-size:14px}}
