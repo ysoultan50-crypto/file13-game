@@ -183,7 +183,7 @@ const A={
   await A.upd({phase:"play",clues:cl,nclues:cl.length,round:first?0:(p.round||0)+1,tie:false,lastOut:null,noElim:false,lastRole:""})
  },
  async openVote(){if(!isHost())return;if(pub().phase==="vote")return;await A.upd({phase:"vote",voteRound:(pub().voteRound||0)+1,tie:false,revote:false,lastOut:null,noElim:false,lastRole:"",newClue:false,voteCount:0})},
- async vote(t){const p=pub();if(!el(p).includes(S.uid))return;const prev=S.myVote;S.myVote=t;S.optVote={round:p.voteRound,target:t,until:Date.now()+8000};SFX.vote();draw();let r;try{r=await sb.from("votes").upsert({room:S.code,round:p.voteRound,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"})}catch(e){r={error:{message:"الاتصال اتقطع، حاول تاني"}}}if(r.error&&S.myVote===t){S.myVote=prev;S.optVote=null;say(r.error.message);draw()}},
+ async vote(t){const p=pub();if(!el(p).includes(S.uid))return;const prev=S.myVote;S.myVote=t;S.optVote={round:p.voteRound,target:t,until:Date.now()+8000};SFX.vote();draw();let r;try{r=await sb.from("votes").upsert({room:S.code,round:p.voteRound,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"})}catch(e){r={error:{message:""}}}if(r.error&&S.myVote===t){const m=r.error.message||"";S.myVote=prev;S.optVote=null;say(/fetch|network/i.test(m)||!m?"الاتصال اتقطع وصوتك متسجّلش، حاول تاني":m);draw()}},
  // ---------- الفرز ----------
  async tally(){
   if(!isHost())return;
