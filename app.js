@@ -128,6 +128,7 @@ const A={
   S.code=code;localStorage.setItem("f13room",code);sub();refresh(true)},
  async exitRoom(){if(!isHost())return;if(!S.confirmExit){S.confirmExit=true;draw();return}S.confirmExit=false;const r=await sb.from("rooms").update({status:"closed"}).eq("code",S.code);if(r.error)return say(r.error.message);A.leave()},
  cancelExit(){S.confirmExit=false;draw()},
+ async install(){if(!deferredInstall)return;const d=deferredInstall;deferredInstall=null;draw();try{await d.prompt();await d.userChoice}catch(e){}},
  leave(){S.code="";S.room=null;S.card=null;S.cardCase=null;S.truth=null;S.myVote=null;localStorage.removeItem("f13room");draw()},
  async setLevel(v){const r=await sb.from("rooms").update({pub:{...pub(),level:v}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
  async setMafia(n){const r=await sb.from("rooms").update({pub:{...pub(),mafia:n}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
@@ -281,7 +282,7 @@ function draw(){
   app.innerHTML=`<h1>🗂️ ${esc(GAME_NAME)}</h1><div class="tag">${esc(GAME_TAG)}</div>
 <div class="card"><div class="row"><input type="text" id="nm" placeholder="اسمك" value="${esc(S.name)}" oninput="F13.setName(this.value)"><select onchange="F13.setG(this.value)" style="max-width:90px;padding:12px;border-radius:10px;background:#10131a;color:#e9e6df;border:1px solid #333c52"><option value="m" ${S.female?'':'selected'}>ذكر</option><option value="f" ${S.female?'selected':''}>أنثى</option></select></div></div>
 <button class="btn" onclick="F13.create()">🕵️ إنشاء غرفة جديدة</button>
-<div class="card"><input type="text" id="code" placeholder="كود الغرفة (4 حروف)" maxlength="4" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:6px"><button class="btn alt" onclick="F13.join()">دخول الغرفة</button></div>`+sndSheetHTML(false)+`<div class="hint center">© 2026 Yousef Sultan</div>`;return}
+<div class="card"><input type="text" id="code" placeholder="كود الغرفة (4 حروف)" maxlength="4" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:6px"><button class="btn alt" onclick="F13.join()">دخول الغرفة</button></div>`+(deferredInstall?`<button class="btn alt" onclick="F13.install()">⬇️ ثبّت اللعبة على جهازك</button>`:"")+(isIOSNoInstall()?`<div class="card hint">📲 على آيفون: دوس زرار المشاركة وبعدين "إضافة إلى الشاشة الرئيسية" عشان اللعبة تبقى عندك زي التطبيق.</div>`:"")+sndSheetHTML(false)+`<div class="hint center">© 2026 Yousef Sultan</div>`;return}
  const p=pub();let h="";
  if(S.room.status==="lobby"){
   const lvl=pub().level||'medium',mf=pub().mafia===2?2:1,kn=pub().mafiaKnow!==false;
@@ -336,5 +337,9 @@ function draw(){
  app.innerHTML=h;
  document.body.classList.toggle("hasbar",!!document.querySelector(".actionbar"));
 }
+let deferredInstall=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;draw()});
+window.addEventListener("appinstalled",()=>{deferredInstall=null;draw()});
+function isIOSNoInstall(){const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);const standalone=window.navigator.standalone===true||window.matchMedia("(display-mode: standalone)").matches;return ios&&!standalone}
 window.addEventListener("load",()=>{init().then(()=>{if(S.code)sub()})});
 })();
