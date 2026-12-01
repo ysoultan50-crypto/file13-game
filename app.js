@@ -214,7 +214,9 @@ function el(p){const al=alive(p);return al.length===2?(p.out||[]).filter(u=>(p.o
 window.F13=A;A.sfx=SFX;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.classList.contains('novoice'))SFX.tap()},true);
 const muteBtn=()=>`<button class="btn alt sndbtn" onclick="F13.muteAll()" aria-label="كتم الصوت">${SND.on?"🔊":"🔇"}</button>`;
-function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):`<button class="btn alt" id="exitbtn" onclick="F13.leave()">🚪 خروج للقائمة</button>`;return ex+muteBtn()+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div><h2>${t}</h2>`}
+function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):`<button class="btn alt" id="exitbtn" onclick="F13.leave()">🚪 خروج للقائمة</button>`;return ex+muteBtn()+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div>`+((S.room&&S.room.status!=="lobby"&&pub().phase!=="end")?roundRail(pub()):"")+`<h2>${t}</h2>`}
+function roundRail(p){const total=Math.max(1,p.total||6),n=Math.min(total,(p.round||0)+1);
+ return `<div class="rail"><span class="railLabel">الجولة ${n} من ${total}</span><span class="dots">${Array.from({length:total},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join("")}</span></div>`}
 function myCard(){
  if(!S.card)return"";
  const m=S.card.role==='مافيوزي';
