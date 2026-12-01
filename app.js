@@ -210,6 +210,11 @@ const A={
  async again(){if(!isHost())return;await sb.from("rooms").update({status:"lobby",pub:{level:pub().level||'medium',mafia:pub().mafia||1,mafiaKnow:pub().mafiaKnow!==false}}).eq("code",S.code);await sb.from("votes").delete().eq("room",S.code);S.card=null;S.truth=null;S.myVote=null;S.votes=[];S.showCard=false;refresh(true)},
  toggle(k){S[k]=!S[k];draw()},
  sndSheet(){S.showSnd=!S.showSnd;draw()},
+ copyCode(){const t=S.code;const done=()=>{const el=document.getElementById("copied");if(el)el.textContent="تم نسخ الكود ✓";SFX.play("tap")};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(()=>fallback())}else fallback();
+  function fallback(){const i=document.createElement("textarea");i.value=t;i.style.position="fixed";i.style.opacity="0";document.body.appendChild(i);i.select();try{document.execCommand("copy");done()}catch(e){}document.body.removeChild(i)}},
+ shareWA(){const url=location.origin+location.pathname;const msg="يلا نلعب "+GAME_NAME+"! 🕵️\nافتح الرابط: "+url+"\nكود الغرفة: "+S.code;window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank")},
+
  sndVol(k,v){const val=Math.min(100,Math.max(0,parseInt(v||'0',10)||0))/100;SND[k+'Vol']=val;saveSnd();SFX.vol();const lab=document.getElementById('vol_'+k);if(lab)lab.textContent=Math.round(val*100)+'%'}, 
  sndKey(k){SND[k]=!SND[k];saveSnd();if(!SND.on||!SND.amb)SFX.ambStop();else if(S.room&&pub().crime&&S.room.status!=="lobby"&&pub().phase!=="end")SFX.amb(pub().crime);draw()},
  muteAll(){SND.on=!SND.on;saveSnd();if(!SND.on)SFX.ambStop();else if(S.room&&pub().crime&&S.room.status!=="lobby"&&pub().phase!=="end")SFX.amb(pub().crime);draw()}
@@ -262,7 +267,7 @@ function draw(){
  const p=pub();let h="";
  if(S.room.status==="lobby"){
   const lvl=pub().level||'medium',mf=pub().mafia===2?2:1,kn=pub().mafiaKnow!==false;
-  h=head("👥 اللوبي")+`<div class="card big center">كود الغرفة<br><b style="font-size:42px;letter-spacing:8px;color:#f2c14e">${esc(S.code)}</b><div class="hint">صحابك يفتحوا نفس الرابط ويدخلوا بالكود</div></div>
+  h=head("👥 اللوبي")+`<div class="card big center codecard"><div class="hint">كود الغرفة</div><b class="bigcode" id="roomcode">${esc(S.code)}</b><div class="sharerow"><button class="btn" onclick="F13.copyCode()">📋 انسخ الكود</button><button class="btn alt" onclick="F13.shareWA()">💬 شارك على واتساب</button></div><div class="hint" id="copied">صحابك يفتحوا نفس الرابط ويدخلوا بالكود</div></div>
 <div class="card">${S.players.map(x=>`<div>${x.uid===S.room.host_uid?'👑 ':'🙂 '}${esc(x.name)}</div>`).join("")}</div><div class="hint">${S.players.length} لاعب (من 4 ل 20). كل اللاعبين مشتبهين، وواحد منهم بس هو المافيوزي.</div>`+
   (isHost()?`<div class="card">عدد المافيوزي:<div class="row"><button class="btn ${mf===1?'':'alt'}" onclick="F13.setMafia(1)">1</button><button class="btn ${mf===2?'':'alt'}" ${S.players.length<7?'disabled':''} onclick="F13.setMafia(2)">2 (من 7 لاعبين)</button></div></div>`+
    (mf===2?`<div class="card">المافيوزيين يعرفوا بعض؟<div class="row"><button class="btn ${kn?'':'alt'}" onclick="F13.setKnow(true)">أيوه، يعرفوا بعض</button><button class="btn ${kn?'alt':''}" onclick="F13.setKnow(false)">لأ، كل واحد لوحده</button></div></div>`:"")+
