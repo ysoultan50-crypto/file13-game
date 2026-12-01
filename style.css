@@ -275,3 +275,5 @@ body.hasbar #cdock{bottom:84px}
 .crow{display:flex;gap:6px}.crow input{flex:1;min-width:0;border-radius:10px;border:1px solid #333c52;background:#10131a;color:#e9e6df;padding:8px;font-size:16px}
 .vask{background:#0b0f18f5;border:1px solid #d33;border-radius:14px;padding:12px;margin-bottom:6px;font-size:14px;line-height:1.6}
 .vask p{margin:6px 0 10px}.vask .btn{display:block;width:100%;font-size:18px;padding:14px;margin-top:8px}
+.crow .btn{width:auto;flex:none;padding:8px 14px;margin:0;font-size:15px}
+.crow input{width:auto}
