@@ -167,3 +167,18 @@ body.hasbar #app{padding-bottom:104px}
 .vname{font-size:18px;font-weight:700}
 .vact{font-size:14px;color:#9fb0d0}
 .vcard.sel .vact{color:#7ee0a5;font-weight:700}
+
+/* shareable result card */
+.sharecard{position:relative;margin:0 0 14px;padding:20px 16px 14px;border-radius:18px;border:1px solid #f2c14e;background:linear-gradient(160deg,#171d31,#0d1120 70%);box-shadow:0 8px 28px rgba(0,0,0,.5),0 0 0 1px rgba(242,193,78,.15) inset;text-align:center;overflow:hidden}
+.scstamp{position:absolute;top:12px;inset-inline-start:-34px;transform:rotate(-38deg);background:#f2c14e;color:#1a1206;font-weight:800;font-size:12px;padding:4px 40px;letter-spacing:1px}
+.scgame{font-size:15px;color:#9fb0d0;margin-top:6px}
+.sctitle{font-size:21px;font-weight:800;color:#f2e7c9;margin:4px 0 10px}
+.scwin{display:inline-block;font-size:19px;font-weight:800;padding:8px 18px;border-radius:999px;margin-bottom:10px}
+.scwin.inn{background:rgba(126,224,165,.12);color:#7ee0a5;border:1px solid rgba(126,224,165,.5)}
+.scwin.maf{background:rgba(255,107,107,.12);color:#ff8f8f;border:1px solid rgba(255,107,107,.5)}
+.scline{font-size:16px;margin-bottom:12px}
+.scline b{color:#f2c14e}
+.scplayers{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:12px}
+.scp{font-size:13px;padding:5px 10px;border-radius:999px;background:#1c2338;border:1px solid #333c52;color:#cfd6e6}
+.scp.m{background:rgba(255,107,107,.1);border-color:rgba(255,107,107,.45);color:#ffb3b3}
+.scfoot{font-size:12.5px;color:#8d97ad;border-top:1px dashed #333c52;padding-top:10px}
