@@ -5,7 +5,7 @@ const SCENES={noir:{m:""},hotel:{m:"🌙 ليلة مطيرة في الفندق. 
 const SB_URL="https://yqoavxrpgeiucihdfqyn.supabase.co", SB_KEY="sb_publishable_Rtr67gV03a59Q4LQ5CAB0A_Lw8xKrm8";
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true}});
 const app=document.getElementById("app");
-window.F13SB=sb;
+window.F13SB=sb;window.F13KEY=SB_KEY;
 const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,optVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false,cardCase:null,showSnd:false};
 const say=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)};
 const SND={on:localStorage.getItem("f13snd")!=="0",ui:localStorage.getItem("f13sndui")!=="0",amb:localStorage.getItem("f13sndamb")!=="0",uiVol:(()=>{const v=parseFloat(localStorage.getItem("f13snduivol"));return isNaN(v)?1:Math.min(1,Math.max(0,v))})(),ambVol:(()=>{const v=parseFloat(localStorage.getItem("f13sndambvol"));return isNaN(v)?1:Math.min(1,Math.max(0,v))})()};

@@ -1,8 +1,10 @@
 // الجاني بينكم - دردشة صوتية (WebRTC mesh، الإشارات عبر Supabase Realtime، بدون أي سيرفر مدفوع)
 (function(){
+const LK_SRC="https://cdn.jsdelivr.net/npm/livekit-client@2.26.1/dist/livekit-client.umd.js";
+const TOKEN_URL="https://yqoavxrpgeiucihdfqyn.supabase.co/functions/v1/livekit-token";
 const ICE=[{urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]},
  {urls:["turn:openrelay.metered.ca:80","turn:openrelay.metered.ca:443","turn:openrelay.metered.ca:443?transport=tcp"],username:"openrelayproject",credential:"openrelayproject"}];
-const V={joined:false,code:"",ch:null,stream:null,micWanted:true,deaf:false,hostMuted:false,noMic:false,open:false,peers:{},pres:{},speaking:{},local:null,err:""};
+const V={mode:"p2p",lk:null,joined:false,code:"",ch:null,stream:null,micWanted:true,deaf:false,hostMuted:false,noMic:false,open:false,peers:{},pres:{},speaking:{},local:null,err:""};
 let ac=null,tickId=null;
 const ctx=()=>window.F13VCTX?window.F13VCTX():{code:"",uid:"",players:[],hostUid:"",outs:[],live:false};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -12,7 +14,7 @@ function rms(an){if(!an)return 0;an.n.getFloatTimeDomainData(an.b);let s=0;for(l
 const isOut=u=>{const c=ctx();return c.live&&(c.outs||[]).includes(u)};
 const micOn=()=>!!V.stream&&V.micWanted&&!V.deaf&&!V.hostMuted&&!isOut(ctx().uid);
 function applyMic(){if(V.stream)V.stream.getAudioTracks().forEach(t=>t.enabled=micOn());track()}
-function track(){if(!V.ch||!V.joined)return;V.ch.track({uid:ctx().uid,mic:micOn(),deaf:V.deaf,hm:V.hostMuted,nomic:V.noMic}).catch(()=>{})}
+function track(){if(!V.ch||!V.joined)return;V.ch.track({uid:ctx().uid,mic:micOn(),deaf:V.deaf,hm:V.hostMuted,nomic:V.noMic,mode:V.mode}).catch(()=>{})}
 function applyPlayback(){Object.keys(V.peers).forEach(u=>{const p=V.peers[u];if(!p.el)return;const pr=V.pres[u]||{};p.el.muted=V.deaf||!!pr.hm||isOut(u)})}
 function send(to,kind,data){if(V.ch)V.ch.send({type:"broadcast",event:"sig",payload:{to,from:ctx().uid,kind,data}})}
 function setTr(p,tr){p.tr=tr;try{tr.direction="sendrecv"}catch(e){}if(V.stream){const t=V.stream.getAudioTracks()[0];if(t)tr.sender.replaceTrack(t).catch(()=>{})}}
@@ -35,18 +37,38 @@ async function onSig(m){
   else if(m.kind==="answer"){await p.pc.setRemoteDescription(m.data);p.ready=true;for(const c of p.pend)await p.pc.addIceCandidate(c).catch(()=>{});p.pend=[]}
   else if(m.kind==="ice"){if(p.ready)await p.pc.addIceCandidate(m.data).catch(()=>{});else p.pend.push(m.data)}
  }catch(e){}}
-function dropPeer(u){const p=V.peers[u];if(!p)return;try{p.pc.close()}catch(e){}if(p.el){p.el.srcObject=null;p.el.remove()}delete V.peers[u]}
+function dropPeer(u){const p=V.peers[u];if(!p)return;try{p.pc&&p.pc.close()}catch(e){}if(p.el){p.el.srcObject=null;p.el.remove()}delete V.peers[u]}
 function sync(){
  const st=V.ch.presenceState();const me=ctx().uid;V.pres={};
  Object.keys(st).forEach(k=>{const m=st[k][st[k].length-1];if(m&&m.uid)V.pres[m.uid]=m});
- Object.keys(V.pres).forEach(u=>{if(u!==me&&!V.peers[u]&&me<u)offer(u)});
+ if(V.mode==="p2p")Object.keys(V.pres).forEach(u=>{if(u!==me&&!V.peers[u]&&me<u)offer(u)});
   applyPlayback();draw()}
+const LOAD=()=>new Promise((ok,no)=>{if(window.LivekitClient)return ok();const t=document.createElement("script");t.src=LK_SRC;t.onload=ok;t.onerror=no;document.head.appendChild(t);setTimeout(no,10000)});
+async function connectLK(c){
+ try{
+  const sb=window.F13SB;const {data:{session}}=await sb.auth.getSession();if(!session)throw 0;
+  const me=c.players.find(p=>p.uid===c.uid);
+  const [,r]=await Promise.all([LOAD(),fetch(TOKEN_URL,{method:"POST",headers:{"Content-Type":"application/json",apikey:window.F13KEY,Authorization:"Bearer "+session.access_token},body:JSON.stringify({room:c.code,uid:c.uid,name:me?me.name:""})})]);
+  if(!r.ok)throw 0;const {token,url}=await r.json();if(!token)throw 0;
+  const LK=window.LivekitClient;const room=new LK.Room({adaptiveStream:false,dynacast:false});
+  room.on(LK.RoomEvent.TrackSubscribed,(track,pub,part)=>{if(track.kind!=="audio")return;const u=part.identity;const s=new MediaStream([track.mediaStreamTrack]);let p=V.peers[u];if(!p){p=V.peers[u]={pc:null,el:null,an:null,pend:[],ready:true,t0:Date.now(),gone:0}}
+   if(!p.el){const a=document.createElement("audio");a.autoplay=true;a.playsInline=true;a.style.display="none";document.body.appendChild(a);p.el=a}
+   p.el.srcObject=s;p.el.play().catch(()=>{});p.an=analyser(s);applyPlayback()});
+  room.on(LK.RoomEvent.ParticipantDisconnected,part=>dropPeer(part.identity));
+  room.on(LK.RoomEvent.Disconnected,()=>{if(V.joined&&V.mode==="lk"){V.err="الصوت فصل. اخرج وادخل الصوت تاني.";draw()}});
+  await room.connect(url,token);
+  if(V.stream){const t=V.stream.getAudioTracks()[0];if(t)await room.localParticipant.publishTrack(t,{source:LK.Track.Source.Microphone,name:"mic"})}
+  V.lk=room;V.mode="lk";return true
+ }catch(e){return false}}
 async function join(){
  const c=ctx();if(V.joined||!c.code)return;
  AC();V.err="";V.noMic=false;
- try{V.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});V.local=analyser(V.stream)}
- catch(e){V.stream=null;V.noMic=true;V.err="مفيش إذن للميكروفون، هتسمع بس. تقدر تدّي الإذن من إعدادات المتصفح وتدخل تاني."}
- V.joined=true;V.code=c.code;V.open=true;
+ let denied=false;try{if(navigator.permissions&&navigator.permissions.query){const st=await navigator.permissions.query({name:"microphone"});denied=st.state==="denied"}}catch(e){}
+ if(denied){V.stream=null;V.noMic=true;V.err="الميكروفون متمنوع للموقع ده من المتصفح، والموقع مش قادر يغيّر ده. دوس على أيقونة القفل 🔒 جنب رابط الموقع فوق ← الأذونات ← الميكروفون ← سماح، وبعدين اخرج وادخل الصوت تاني. دلوقتي هتسمع بس."}
+ else try{V.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});V.local=analyser(V.stream)}
+ catch(e){V.stream=null;V.noMic=true;V.err=(e&&e.name==='NotAllowedError')?'مدّيتش إذن الميكروفون. دوس على أيقونة القفل 🔒 فوق جنب رابط الموقع ← الأذونات ← الميكروفون ← سماح، وبعدين اخرج وادخل الصوت تاني. دلوقتي هتسمع بس.':'مفيش ميكروفون شغال على الجهاز ده، هتسمع بس.'}
+ V.joined=true;V.code=c.code;V.open=true;V.mode="p2p";
+ await connectLK(c);
  const sb=window.F13SB;
  V.ch=sb.channel("voice-"+c.code,{config:{presence:{key:c.uid},broadcast:{self:false}}});
  V.ch.on("presence",{event:"sync"},sync).on("broadcast",{event:"sig"},e=>onSig(e.payload));
@@ -55,6 +77,7 @@ async function join(){
 function leave(){
  if(V.ch){try{V.ch.untrack()}catch(e){}try{window.F13SB.removeChannel(V.ch)}catch(e){}V.ch=null}
  Object.keys(V.peers).forEach(dropPeer);
+ if(V.lk){try{V.lk.disconnect()}catch(e){}V.lk=null}V.mode="p2p";
  if(V.stream){V.stream.getTracks().forEach(t=>t.stop());V.stream=null}
  V.joined=false;V.code="";V.pres={};V.speaking={};V.hostMuted=false;V.deaf=false;V.micWanted=true;V.local=null;stopTick();draw()}
 function startTick(){if(tickId)return;tickId=setInterval(tick,120)}
@@ -62,10 +85,11 @@ function stopTick(){clearInterval(tickId);tickId=null}
 function tick(){
  const me=ctx().uid;let ch=false;const sp={};
  Object.keys(V.peers).forEach(u=>{const p=V.peers[u];
+  if(V.mode==="lk")return;
   if(!V.pres[u]){if(!p.gone)p.gone=Date.now();else if(Date.now()-p.gone>6000)dropPeer(u);return}
   p.gone=0;
   if(me<u&&p.pc.connectionState!=="connected"&&Date.now()-p.t0>9000){send(u,"reset");dropPeer(u);offer(u)}});
- Object.keys(V.pres).forEach(u=>{if(u!==me&&!V.peers[u]&&me<u)offer(u)});
+ if(V.mode==="p2p")Object.keys(V.pres).forEach(u=>{if(u!==me&&!V.peers[u]&&me<u)offer(u)});
  sp[me]=micOn()&&rms(V.local)>0.015;
  Object.keys(V.peers).forEach(u=>{const pr=V.pres[u]||{};sp[u]=!!pr.mic&&!(V.deaf||pr.hm||isOut(u))&&rms(V.peers[u].an)>0.015});
  Object.keys(sp).forEach(u=>{if(!!V.speaking[u]!==sp[u]){ch=true}});V.speaking=sp;
@@ -102,5 +126,5 @@ window.F13V={join,leave,
  toggle(){V.open=!V.open;draw()},
  hostMute(u,val){const c=ctx();if(c.uid!==c.hostUid)return;send(u,"hm",!!val);if(V.pres[u])V.pres[u].hm=!!val;draw()},
  update:draw,badge,
- debug(){return {joined:V.joined,mic:micOn(),deaf:V.deaf,hostMuted:V.hostMuted,noMic:V.noMic,speaking:V.speaking,pres:V.pres,peers:Object.keys(V.peers).map(u=>({u,state:V.peers[u].pc.connectionState,ice:V.peers[u].pc.iceConnectionState,muted:V.peers[u].el&&V.peers[u].el.muted,tr:V.peers[u].pc.getTransceivers().map(t=>t.mid+":"+t.direction+"/"+t.currentDirection+"/"+t.receiver.track.muted).join(","),level:rms(V.peers[u].an)}))}}};
+ debug(){return {mode:V.mode,joined:V.joined,mic:micOn(),deaf:V.deaf,hostMuted:V.hostMuted,noMic:V.noMic,err:V.err,speaking:V.speaking,pres:V.pres,peers:Object.keys(V.peers).map(u=>({u,state:V.peers[u].pc?V.peers[u].pc.connectionState:'lk',muted:V.peers[u].el&&V.peers[u].el.muted,level:rms(V.peers[u].an)}))}}};
 })();
