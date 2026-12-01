@@ -315,6 +315,7 @@ function draw(){
  }else if(p.phase==="end"){
   const e=p.end;
   h=head(e.win==="innocent"?"🎉 فاز الأبرياء":"😈 فاز المافيوزي")+
+   `<div class="sharecard"><div class="scstamp">ملف القضية</div><div class="scgame">🗂️ ${esc(GAME_NAME)}</div><div class="sctitle">${esc(p.title||"")}</div><div class="scwin ${e.win==="innocent"?'inn':'maf'}">${e.win==="innocent"?"🎉 فاز الأبرياء":"😈 فاز المافيا"}</div><div class="scline">الجاني: <b>${esc((e.mafiaNames||[]).join(" و ")||e.truth.culprit)}</b></div><div class="scplayers">${(e.roles||[]).map(r=>`<span class="scp${r.role==='مافيوزي'?' m':''}">${r.role==='مافيوزي'?'😈':'🕵️'} ${esc(r.name)}</span>`).join("")}</div><div class="scfoot">📸 خد سكرين شوت للكارت ده وشاركه مع اللي لعبوا</div></div>`+
    (e.note?`<div class="card warn">${esc(e.note)}</div>`:"")+
    (e.lastRole?`<div class="card">آخر واحد خرج كان: <b>${esc(e.lastRole)}</b></div>`:"")+
    `<div class="card"><b>الجاني:</b> ${esc(e.truth.culprit)}<br><b>الكيف:</b> ${esc(e.truth.how)}<br><b>الدافع:</b> ${esc(e.truth.why)}<br><b>التوقيت:</b> ${esc(e.truth.timeline)}</div>`+
