@@ -93,6 +93,11 @@ async function connectDead(c){
   if(V.stream){const t=V.stream.getAudioTracks()[0];if(t){V.t3=t.clone();V.t3.enabled=false;await room.localParticipant.publishTrack(V.t3,{source:LK.Track.Source.Microphone,name:"mic"})}}
   V.dd=room;applyMic();draw()
  }catch(e){}V._dc=0}
+async function repub(){
+ if(V._rp||!V.lk||V.mode!=="lk"||!V.stream)return;V._rp=1;
+ try{const LK=window.LivekitClient;const lp=V.lk.localParticipant;const pub=lp.getTrackPublication(LK.Track.Source.Microphone);
+  if(!pub){const t=V.stream.getAudioTracks()[0];if(t){await lp.publishTrack(t,{source:LK.Track.Source.Microphone,name:"mic"});applyMic();draw()}}}catch(e){}
+ V._rp=0}
 function dropDead(){if(V.dd){try{V.dd.disconnect()}catch(e){}V.dd=null}if(V.t3){try{V.t3.stop()}catch(e){}V.t3=null}Object.keys(V.dpe).forEach(k=>{try{V.dpe[k].srcObject=null;V.dpe[k].remove()}catch(e){}});V.dpe={};V._dc=0}
 let enfSig="";
 function enforce(c){
@@ -155,6 +160,7 @@ function draw(){
  if(!d){d=document.createElement("div");d.id="vdock";document.body.appendChild(d)}
  const host=c.uid===c.hostUid;
  enforce(c);
+ if(V.joined&&V.mode==="lk"&&!c.live&&V.wasLive){setTimeout(repub,1500);setTimeout(repub,5000)}V.wasLive=!!c.live;
  if(V.joined&&V.mode==="lk"){if(deadTalk()){connectDead(c)}else if(V.dd){dropDead()}if(c.pair&&!V.lk2&&V.privTry<3&&!V._pc){V._pc=1;connectPriv(c).finally(()=>{V._pc=0})}if(!c.pair&&(V.lk2||V.priv!=="all"))dropPriv()}
  let h="";
  if(!V.joined){h=V.ask?`<div class="vask"><b>🎙️ عايز تتكلم صوت مع اللاعبين؟</b><p>هنطلب إذن الميكروفون. هيظهرلك شباك من المتصفح، دوس "السماح" فيه. اللعبة مش بتسجّل صوتك.</p><button class="btn" onclick="F13V.askAllow()">سماح بالميكروفون</button><button class="btn alt" onclick="F13V.askNo()">مش دلوقتي (أسمع بس)</button></div>`:`<button class="vbtn vjoin novoice" onclick="F13V.join()">🎙️ ادخل الصوت</button>`}
