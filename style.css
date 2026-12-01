@@ -241,3 +241,19 @@ body.hasbar #app{padding-bottom:104px}
 .frole{font-weight:800;font-size:16px}
 .fmotive{font-size:13px;color:#d8d4c9}
 @media (max-width:380px){.fname{font-size:14px}}
+/* ---- دردشة صوتية ---- */
+#vdock{position:fixed;bottom:12px;left:8px;display:flex;flex-direction:column-reverse;z-index:70;direction:rtl;max-width:min(86vw,320px)}
+.vbar{display:flex;gap:6px;background:#0b0f18ee;border:1px solid #2a3350;border-radius:14px;padding:6px;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+.vbtn{min-width:44px;min-height:44px;border-radius:12px;border:1px solid #333c52;background:#10131a;color:#e9e6df;font-size:20px;cursor:pointer;padding:0 10px}
+.vbtn.off{background:#5a1d24;border-color:#a33}
+.vjoin{font-size:15px;font-weight:700;background:#1b2a4a;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+.vnote{margin-bottom:6px;background:#2a1f10;color:#f2c14e;border-radius:10px;padding:8px 10px;font-size:13px}
+.vlist{margin-bottom:6px;background:#0b0f18f2;border:1px solid #2a3350;border-radius:14px;padding:6px;max-height:50vh;overflow:auto}
+.vrow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;border:2px solid transparent;font-size:14px}
+.vrow.dim{opacity:.45}
+.vrow .vname{flex:1}
+.vrow.spk,.vi.spk{border-color:#3ddc84;box-shadow:0 0 10px #3ddc84aa}
+.vi.spk{border-radius:8px;padding:0 3px}
+.vmute{min-height:32px;border-radius:8px;border:1px solid #a33;background:#2a1216;color:#ffb4b4;font-size:12px;padding:0 8px}
+body.hasbar #vdock{bottom:84px}
+#foot{padding-bottom:84px}

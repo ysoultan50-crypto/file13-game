@@ -5,6 +5,7 @@ const SCENES={noir:{m:""},hotel:{m:"🌙 ليلة مطيرة في الفندق. 
 const SB_URL="https://yqoavxrpgeiucihdfqyn.supabase.co", SB_KEY="sb_publishable_Rtr67gV03a59Q4LQ5CAB0A_Lw8xKrm8";
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true}});
 const app=document.getElementById("app");
+window.F13SB=sb;
 const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,optVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false,cardCase:null,showSnd:false};
 const say=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)};
 const SND={on:localStorage.getItem("f13snd")!=="0",ui:localStorage.getItem("f13sndui")!=="0",amb:localStorage.getItem("f13sndamb")!=="0",uiVol:(()=>{const v=parseFloat(localStorage.getItem("f13snduivol"));return isNaN(v)?1:Math.min(1,Math.max(0,v))})(),ambVol:(()=>{const v=parseFloat(localStorage.getItem("f13sndambvol"));return isNaN(v)?1:Math.min(1,Math.max(0,v))})()};
@@ -116,7 +117,8 @@ const A={
   for(let i=0;i<5;i++){const code=rcode();const r=await sb.from("rooms").insert({code,host_uid:S.uid}).select().single();
    if(!r.error){const p=await sb.from("players").insert({room:code,uid:S.uid,name:S.name.trim(),female:S.female});if(p.error)return say(p.error.message);S.code=code;localStorage.setItem("f13room",code);sub();return refresh(true)}}
   say("تعذر إنشاء الغرفة")},
- async join(){
+ async join(){const ld=document.createElement('div');ld.className='toast';ld.textContent='⏳ جاري الدخول...';document.body.appendChild(ld);try{await A._join()}finally{ld.remove()}},
+ async _join(){
   const code=(document.getElementById("code").value||"").trim().toUpperCase();
   if(!S.name.trim())return say("اكتب اسمك الأول");if(code.length<4)return say("اكتب كود الغرفة");
   const r=await sb.from("rooms").select("*").eq("code",code).maybeSingle();
@@ -227,6 +229,7 @@ const A={
 };
 function el(p){const al=alive(p);return al.length===2?(p.out||[]).filter(u=>(p.outRoles||{})[u]!=='مافيوزي'):al}
 window.F13=A;A.sfx=SFX;
+window.F13VCTX=()=>({code:(S.code&&S.room)?S.code:"",uid:S.uid,players:S.players,hostUid:S.room?S.room.host_uid:"",outs:pub().out||[],live:!!(S.room&&S.room.status!=="lobby"&&pub().phase!=="end")});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.classList.contains('novoice'))SFX.tap()},true);
 const muteBtn=()=>`<button class="btn alt sndbtn" onclick="F13.sndSheet()" aria-label="إعدادات الصوت">${SND.on?"🔊":"🔇"}</button>`;
 function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):`<button class="btn alt" id="exitbtn" onclick="F13.leave()">🚪 خروج للقائمة</button>`;return ex+muteBtn()+(S.showSnd?sndSheetHTML(true):"")+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div>`+((S.room&&S.room.status!=="lobby"&&pub().phase!=="end")?roundRail(pub()):"")+`<h2>${t}</h2>`}
@@ -276,6 +279,7 @@ function cluesHTML(p){
   return `<div class="card clue${isNew?' new':''}">${isNew?'<div class="ribbon">دليل جديد</div>':''}<div class="tag cluehead"><span class="cico">${ic}</span> الدليل ${j+1} · ${esc(k.type)}</div><b>${esc(k.title)}</b><br>${esc(k.text)}</div>`}).reverse().join("")
 }
 function draw(){
+ setTimeout(()=>{window.F13V&&F13V.update()},0);
  if(S.err){app.innerHTML=`<h2>خطأ</h2><div class="card warn">${esc(S.err)}</div>`;return}
  if(!S.uid){app.innerHTML=`<div class="center hint">جاري الاتصال...</div>`;return}
  if(!S.code||!S.room){
@@ -283,12 +287,12 @@ function draw(){
   app.innerHTML=`<h1>🗂️ ${esc(GAME_NAME)}</h1><div class="tag">${esc(GAME_TAG)}</div>
 <div class="card"><div class="row"><input type="text" id="nm" placeholder="اسمك" value="${esc(S.name)}" oninput="F13.setName(this.value)"><select onchange="F13.setG(this.value)" style="max-width:90px;padding:12px;border-radius:10px;background:#10131a;color:#e9e6df;border:1px solid #333c52"><option value="m" ${S.female?'':'selected'}>ذكر</option><option value="f" ${S.female?'selected':''}>أنثى</option></select></div></div>
 <button class="btn" onclick="F13.create()">🕵️ إنشاء غرفة جديدة</button>
-<div class="card"><input type="text" id="code" placeholder="كود الغرفة (4 حروف)" maxlength="4" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:6px"><button class="btn alt" onclick="F13.join()">دخول الغرفة</button></div>`+(deferredInstall?`<button class="btn alt" onclick="F13.install()">⬇️ ثبّت اللعبة على جهازك</button>`:"")+(isIOSNoInstall()?`<div class="card hint">📲 على آيفون: دوس زرار المشاركة وبعدين "إضافة إلى الشاشة الرئيسية" عشان اللعبة تبقى عندك زي التطبيق.</div>`:"")+sndSheetHTML(false)+`<div class="hint center">© 2026 Yousef Sultan</div>`;return}
+<div class="card"><input type="text" id="code" placeholder="كود الغرفة (4 حروف)" maxlength="4" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:6px"><button class="btn alt" onclick="F13.join()">دخول الغرفة</button></div>`+(deferredInstall?`<button class="btn alt" onclick="F13.install()">⬇️ ثبّت اللعبة على جهازك</button>`:"")+(isIOSNoInstall()?`<div class="card hint">📲 على آيفون: دوس زرار المشاركة وبعدين "إضافة إلى الشاشة الرئيسية" عشان اللعبة تبقى عندك زي التطبيق.</div>`:"")+sndSheetHTML(false);return}
  const p=pub();let h="";
  if(S.room.status==="lobby"){
   const lvl=pub().level||'medium',mf=pub().mafia===2?2:1,kn=pub().mafiaKnow!==false;
   h=head("👥 اللوبي")+`<div class="card big center codecard"><div class="hint">كود الغرفة</div><b class="bigcode" id="roomcode">${esc(S.code)}</b><div class="sharerow"><button class="btn" onclick="F13.copyCode()">📋 انسخ الكود</button><button class="btn alt" onclick="F13.shareWA()">💬 شارك على واتساب</button></div><div class="hint" id="copied">صحابك يفتحوا نفس الرابط ويدخلوا بالكود</div></div>
-<div class="card">${S.players.map(x=>`<div>${x.uid===S.room.host_uid?'👑 ':'🙂 '}${esc(x.name)}</div>`).join("")}</div><div class="hint">${S.players.length} لاعب (من 4 ل 20). كل اللاعبين مشتبهين، وواحد منهم بس هو المافيوزي.</div>`+
+<div class="card">${S.players.map(x=>`<div>${x.uid===S.room.host_uid?'👑 ':'🙂 '}${esc(x.name)} ${window.F13V?F13V.badge(x.uid):''}</div>`).join("")}</div><div class="hint">${S.players.length} لاعب (من 4 ل 20). كل اللاعبين مشتبهين، وواحد منهم بس هو المافيوزي.</div>`+
   (isHost()?`<div class="card">عدد المافيوزي:<div class="row"><button class="btn ${mf===1?'':'alt'}" onclick="F13.setMafia(1)">1</button><button class="btn ${mf===2?'':'alt'}" ${S.players.length<7?'disabled':''} onclick="F13.setMafia(2)">2 (من 7 لاعبين)</button></div></div>`+
    (mf===2?`<div class="card">المافيوزيين يعرفوا بعض؟<div class="row"><button class="btn ${kn?'':'alt'}" onclick="F13.setKnow(true)">أيوه، يعرفوا بعض</button><button class="btn ${kn?'alt':''}" onclick="F13.setKnow(false)">لأ، كل واحد لوحده</button></div></div>`:"")+
    `<div class="card">مستوى الصعوبة:<div class="row">${[['easy','سهل'],['medium','متوسط'],['hard','صعب']].map(x=>`<button class="btn ${lvl===x[0]?'':'alt'}" onclick="F13.setLevel('${x[0]}')">${x[1]}</button>`).join('')}</div><div class="hint">سهل: أدلة أوضح. صعب: أدلة بتشير لناس كتير والتشويش أكتر (بس الحل ليه دايمًا إجابة واحدة).</div></div>`+sndCardHTML(false)+``+
