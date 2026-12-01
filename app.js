@@ -210,7 +210,7 @@ const A={
  },
  async finish(win,outs,lastRole){
   const T=S.truth,p=pub();
-  const end={win,lastRole:lastRole||"",truth:{culprit:T.culprit,how:T.how,why:T.why,timeline:T.timeline,explain:T.explain,twist:T.twist},roles:T.roles,mafiaNames:(T.mafia_uids||[]).map(pname),opening:p.opening};
+  const end={win,lastRole:lastRole||"",truth:{culprit:T.culprit,how:T.how,why:T.why,timeline:T.timeline,explain:T.explain,twist:T.twist,clues:T.clues},roles:T.roles,mafiaNames:(T.mafia_uids||[]).map(pname),opening:p.opening};
   await A.upd({phase:"end",out:outs||p.out||[],end})
  },
  async again(){if(!isHost())return;await sb.from("rooms").update({status:"lobby",pub:{level:pub().level||'medium',mafia:pub().mafia||1,mafiaKnow:pub().mafiaKnow!==false}}).eq("code",S.code);await sb.from("votes").delete().eq("room",S.code);S.card=null;S.truth=null;S.myVote=null;S.votes=[];S.showCard=false;refresh(true)},
@@ -320,15 +320,27 @@ function draw(){
   if(isHost())h+=`<button class="btn red" onclick="F13.tally()">🛑 اقفل التصويت وأعلن النتيجة</button>`;
   h+=openHTML(p)+cluesHTML(p)
  }else if(p.phase==="end"){
-  const e=p.end;
-  h=head(e.win==="innocent"?"🎉 فاز الأبرياء":"😈 فاز المافيوزي")+
-   `<div class="sharecard"><div class="scstamp">ملف القضية</div><div class="scgame">🗂️ ${esc(GAME_NAME)}</div><div class="sctitle">${esc(p.title||"")}</div><div class="scwin ${e.win==="innocent"?'inn':'maf'}">${e.win==="innocent"?"🎉 فاز الأبرياء":"😈 فاز المافيا"}</div><div class="scline">الجاني: <b>${esc((e.mafiaNames||[]).join(" و ")||e.truth.culprit)}</b></div><div class="scplayers">${(e.roles||[]).map(r=>`<span class="scp${r.role==='مافيوزي'?' m':''}">${r.role==='مافيوزي'?'😈':'🕵️'} ${esc(r.name)}</span>`).join("")}</div><div class="scfoot">📸 خد سكرين شوت للكارت ده وشاركه مع اللي لعبوا</div></div>`+
+  const e=p.end,inn=e.win==="innocent";
+  const culp=e.truth.culprit;
+  const tsteps=(e.truth.timeline||"").split(/\. (?=\d{1,2}:\d{2})/).map(s=>{const m=s.match(/^(\d{1,2}:\d{2}\s*[مص])\s*([\s\S]*?)\.?$/);return m?{t:m[1],x:m[2]}:{t:"",x:s}});
+  const walk=(e.truth.explain||[]).map((x,i)=>{
+   const m=x.match(/^(.*?): ([\s\S]*?) \(يشير إلى: ([\s\S]*)\)$/);
+   const cl=(e.truth.clues||[])[i]||{};
+   const ttl=m?m[1]:(cl.title||""),body=m?m[2]:x,names=m?m[3].split(" و "):[];
+   const herr=names.length>0&&!names.includes(culp);
+   const ic=CLUEICON[cl.type]||CLUEICON['ورقي'];
+   return `<details class="wstep"><summary><span class="cico">${ic}</span><b>${i+1}. ${esc(ttl)}</b>${herr?'<span class="hchip">تمويه</span>':''}</summary><div class="wbody">${esc(body)}${names.length?`<div class="wpts">يشير إلى: ${names.map(n=>`<span class="wname ${n===culp?'wculp':(herr?'wherr':'')}">${esc(n)}</span>`).join(" ")}</div>`:""}</div></details>`
+  }).join("");
+  h=head(inn?"🎉 فاز الأبرياء":"😈 فاز المافيوزي")+
+   `<div class="verdict ${inn?'inn':'maf'}"><div class="dust">${'<i></i>'.repeat(7)}</div><div class="vstamp">${inn?"القضية اتحلّت":"الجاني أفلت"}</div><div class="vtitle">${inn?"الأبرياء كشفوا الجاني":"المافيا ضلّلت التحقيق"}</div><div class="vsub">${esc(p.title||"")}</div></div>`+
+   `<div class="sharecard"><div class="scstamp">ملف القضية</div><div class="scgame">🗂️ ${esc(GAME_NAME)}</div><div class="sctitle">${esc(p.title||"")}</div><div class="scwin ${inn?'inn':'maf'}">${inn?"🎉 فاز الأبرياء":"😈 فاز المافيا"}</div><div class="scline">الجاني: <b>${esc((e.mafiaNames||[]).join(" و ")||culp)}</b></div><div class="scplayers">${(e.roles||[]).map(r=>`<span class="scp${r.role==='مافيوزي'?' m':''}">${r.role==='مافيوزي'?'😈':'🕵️'} ${esc(r.name)}</span>`).join("")}</div><div class="scfoot">📸 خد سكرين شوت للكارت ده وشاركه مع اللي لعبوا</div></div>`+
    (e.note?`<div class="card warn">${esc(e.note)}</div>`:"")+
    (e.lastRole?`<div class="card">آخر واحد خرج كان: <b>${esc(e.lastRole)}</b></div>`:"")+
-   `<div class="card"><b>الجاني:</b> ${esc(e.truth.culprit)}<br><b>الكيف:</b> ${esc(e.truth.how)}<br><b>الدافع:</b> ${esc(e.truth.why)}<br><b>التوقيت:</b> ${esc(e.truth.timeline)}</div>`+
-   `<div class="card"><b>تفسير الأدلة</b><br>${e.truth.explain.map((x,i)=>`${i+1}. ${esc(x)}`).join("<br><br>")}</div>`+
+   `<div class="card"><b>الجاني:</b> ${esc(culp)}<br><b>الكيف:</b> ${esc(e.truth.how)}<br><b>الدافع:</b> ${esc(e.truth.why)}</div>`+
+   `<h3>التوقيت الكامل</h3><div class="trail">${tsteps.map(s=>`<div class="tstep"><span class="tdot"></span><span class="ttime">${esc(s.t)}</span><span class="tevent">${esc(s.x)}</span></div>`).join("")}</div>`+
+   `<h3>تفسير الأدلة</h3><div class="walk">${walk}</div>`+
    `<div class="card"><b>التويست:</b> ${esc(e.truth.twist)}</div>`+
-   `<h3>الأدوار والوظائف والدوافع</h3><div class="card">${e.roles.map(r=>`<b>${esc(r.name)}</b> (${esc(r.job)}) - ${r.role==='مافيوزي'?'😈 مافيوزي':'بريء'}${(p.out||[]).includes(r.uid)?' · خرج':''}<br><span class="hint">سبب الشك:</span> ${esc(r.motive)}`).join("<hr>")}</div>`+
+   `<h3>الأدوار والوظائف والدوافع</h3><div class="fgrid">${(e.roles||[]).map(r=>{const outd=(p.out||[]).includes(r.uid),mf=r.role==='مافيوزي';return `<div class="fcard${outd?' outp':''}" onclick="this.classList.toggle('flip')"><div class="finner"><div class="fface ffront"><div class="fname">${esc(r.name)}</div><div class="fjob">${esc(r.job)}</div>${outd?'<div class="fout">خرج من التحقيق</div>':""}<div class="fhint">👆 دوس عشان تشوف الدور</div></div><div class="fface fback${mf?' maf':''}"><div class="frole">${mf?'😈 مافيوزي':'🕵️ بريء'}</div><div class="fmotive"><span class="hint">سبب الشك:</span> ${esc(r.motive)}</div></div></div></div>`}).join("")}</div>`+
    (isHost()?`<button class="btn red" onclick="F13.again()">🔁 قضية جديدة بنفس اللاعبين</button>`:`<div class="hint center">صاحب الغرفة يقدر يبدأ قضية جديدة.</div>`)+
    `<button class="btn alt" onclick="F13.leave()">خروج</button>`
  }
