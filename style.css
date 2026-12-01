@@ -277,3 +277,4 @@ body.hasbar #cdock{bottom:84px}
 .vask p{margin:6px 0 10px}.vask .btn{display:block;width:100%;font-size:18px;padding:14px;margin-top:8px}
 .crow .btn{width:auto;flex:none;padding:8px 14px;margin:0;font-size:15px}
 .crow input{width:auto}
+.cpanel.cd{border-color:#4aa3e0}.crow input:disabled{opacity:.5}
