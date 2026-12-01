@@ -142,7 +142,8 @@ const A={
   if(S.players.length>MAXP)return say("الحد الأقصى 20 لاعب");
   const n=S.players.length, lvl=pub().level||'medium';
   const mf=(pub().mafia===2&&n>=7)?2:1, know=pub().mafiaKnow!==false;
-  const g=generateCase(S.players.map(p=>({name:p.name,female:p.female})),0,{mafia:mf,level:lvl,mafiaKnow:know});
+  const avoid=[...(pub().played||[])];try{avoid.push(...(JSON.parse(localStorage.getItem("f13played")||"[]")))}catch(e){}
+  const g=generateCase(S.players.map(p=>({name:p.name,female:p.female})),0,{mafia:mf,level:lvl,mafiaKnow:know,avoid});
   await sb.from("cards").delete().eq("room",S.code);await sb.from("secrets").delete().eq("room",S.code);await sb.from("votes").delete().eq("room",S.code);
   const rows=S.players.map((p,i)=>{const c=g.cards[i];const k={role:c.role,goal:c.goal};if(c.how)k.how=c.how;if(c.partner)k.partner=c.partner;return {room:S.code,player_uid:p.uid,card:k}});
   let e=(await sb.from("cards").insert(rows)).error;
@@ -166,7 +167,9 @@ const A={
   e=(await sb.from("secrets").insert({room:S.code,truth})).error;
   if(e&&/duplicate key/i.test(e.message)){e=(await sb.from("secrets").update({truth}).eq("room",S.code)).error}
   if(e)return say(e.message);
-  const pb={phase:"play",crime:g.crime,crimeName:g.crimeName,title:g.title,place:g.place,opening:g.opening,setting:g.setting,level:lvl,mafia:mf,mafiaKnow:know,profiles,
+  const played=[...(pub().played||[]),g.sig].slice(-30);
+  try{localStorage.setItem("f13played",JSON.stringify([...(JSON.parse(localStorage.getItem("f13played")||"[]")),g.sig].slice(-40)))}catch(e){}
+  const pb={phase:"play",crime:g.crime,crimeName:g.crimeName,title:g.title,place:g.place,opening:g.opening,setting:g.setting,level:lvl,mafia:mf,mafiaKnow:know,profiles,sig:g.sig,played,
    clues:[{type:g.clues[0].type,title:g.clues[0].title,text:g.clues[0].text}],nclues:1,total:g.clues.length,round:0,caseAt:Date.now(),out:[],voteRound:0,suspects:S.players.map(p=>p.uid),tie:false,lastOut:null,noElim:false};
   e=(await sb.from("rooms").update({status:"play",pub:pb}).eq("code",S.code)).error;if(e)return say(e.message);
   S.card=null;S.truth=null;S.votes=[];S.myVote=null;S.showCard=false;refresh(true)},
