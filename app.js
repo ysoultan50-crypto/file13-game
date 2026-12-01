@@ -5,7 +5,7 @@ const SCENES={noir:{m:""},hotel:{m:"🌙 ليلة مطيرة في الفندق. 
 const SB_URL="https://yqoavxrpgeiucihdfqyn.supabase.co", SB_KEY="sb_publishable_Rtr67gV03a59Q4LQ5CAB0A_Lw8xKrm8";
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true}});
 const app=document.getElementById("app");
-const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false,cardCase:null};
+const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false,cardCase:null,showSnd:false};
 const say=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)};
 const SND={on:localStorage.getItem("f13snd")!=="0",ui:localStorage.getItem("f13sndui")!=="0",amb:localStorage.getItem("f13sndamb")!=="0"};
 const saveSnd=()=>{localStorage.setItem("f13snd",SND.on?"1":"0");localStorage.setItem("f13sndui",SND.ui?"1":"0");localStorage.setItem("f13sndamb",SND.amb?"1":"0")};
@@ -207,14 +207,16 @@ const A={
  },
  async again(){if(!isHost())return;await sb.from("rooms").update({status:"lobby",pub:{level:pub().level||'medium',mafia:pub().mafia||1,mafiaKnow:pub().mafiaKnow!==false}}).eq("code",S.code);await sb.from("votes").delete().eq("room",S.code);S.card=null;S.truth=null;S.myVote=null;S.votes=[];S.showCard=false;refresh(true)},
  toggle(k){S[k]=!S[k];draw()},
+ sndSheet(){S.showSnd=!S.showSnd;draw()},
  sndKey(k){SND[k]=!SND[k];saveSnd();if(!SND.on||!SND.amb)SFX.ambStop();else if(S.room&&pub().crime&&S.room.status!=="lobby"&&pub().phase!=="end")SFX.amb(pub().crime);draw()},
  muteAll(){SND.on=!SND.on;saveSnd();if(!SND.on)SFX.ambStop();else if(S.room&&pub().crime&&S.room.status!=="lobby"&&pub().phase!=="end")SFX.amb(pub().crime);draw()}
 };
 function el(p){const al=alive(p);return al.length===2?(p.out||[]).filter(u=>(p.outRoles||{})[u]!=='مافيوزي'):al}
 window.F13=A;A.sfx=SFX;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.classList.contains('novoice'))SFX.tap()},true);
-const muteBtn=()=>`<button class="btn alt sndbtn" onclick="F13.muteAll()" aria-label="كتم الصوت">${SND.on?"🔊":"🔇"}</button>`;
-function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):`<button class="btn alt" id="exitbtn" onclick="F13.leave()">🚪 خروج للقائمة</button>`;return ex+muteBtn()+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div>`+((S.room&&S.room.status!=="lobby"&&pub().phase!=="end")?roundRail(pub()):"")+`<h2>${t}</h2>`}
+const muteBtn=()=>`<button class="btn alt sndbtn" onclick="F13.sndSheet()" aria-label="إعدادات الصوت">${SND.on?"🔊":"🔇"}</button>`;
+function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):`<button class="btn alt" id="exitbtn" onclick="F13.leave()">🚪 خروج للقائمة</button>`;return ex+muteBtn()+(S.showSnd?sndSheetHTML(true):"")+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div>`+((S.room&&S.room.status!=="lobby"&&pub().phase!=="end")?roundRail(pub()):"")+`<h2>${t}</h2>`}
+function sndSheetHTML(close){return `<div class="card sndcard"><div class="sndhead"><b>الصوت</b>${close?`<button class="btn alt sndclose" onclick="F13.sndSheet()">إغلاق</button>`:""}</div><div class="sndrow"><button class="btn ${SND.ui?"":"alt"}" onclick="F13.sndKey('ui')">أصوات الواجهة: ${SND.ui?"شغالة":"مقفولة"}</button><button class="btn ${SND.amb?"":"alt"}" onclick="F13.sndKey('amb')">الخلفية الصوتية: ${SND.amb?"شغالة":"مقفولة"}</button><button class="btn ${SND.on?"":"red"}" onclick="F13.muteAll()">${SND.on?"🔊 الصوت شغال":"🔇 الصوت مقفول"}</button></div><div class="hint">الاختيار بيتحفظ على الجهاز ده لوحده.</div></div>`}
 function roundRail(p){const total=Math.max(1,p.total||6),n=Math.min(total,(p.round||0)+1);
  return `<div class="rail"><span class="railLabel">الجولة ${n} من ${total}</span><span class="dots">${Array.from({length:total},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join("")}</span></div>`}
 function myCard(){
@@ -230,9 +232,18 @@ function profilesHTML(p){
  return `<h3>الملفات المكشوفة للكل</h3><div class="card">${S.players.filter(x=>(p.suspects||[]).includes(x.uid)).map(x=>{const q=pr[x.uid]||{};const outd=(p.out||[]).includes(x.uid);return `<div class="prof${outd?' dim':''}"><b>${esc(x.name)}</b>${outd?' <span class="hint">(خرج)</span>':''}<br><span class="hint">الوظيفة:</span> ${esc(q.job||'')}<br><span class="hint">سبب الشك:</span> ${esc(q.motive||'')}</div>`}).join("<hr>")}</div>`
 }
 function openHTML(p){if(!p.opening)return"";return `<details class="card big" ${((p.round||0)===0)?"open":""}><summary>📖 ملخص القضية: إيه اللي حصل</summary><div style="margin-top:8px">${esc(p.opening)}</div></details>`}
+const CLUEICON={
+ 'ورقي':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
+ 'رقمي':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M7 9h4M7 12h7"/></svg>',
+ 'صوتي':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="2.5" y="13" width="4" height="7" rx="1.6"/><rect x="17.5" y="13" width="4" height="7" rx="1.6"/></svg>',
+ 'مركّب':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="6.5" r="2.6"/><circle cx="17.5" cy="17.5" r="2.6"/><path d="M9 9l6 6M8.6 17.4 15.4 6.6" opacity=".55"/></svg>'
+};
 function cluesHTML(p){
  const cl=p.clues||[];if(!cl.length)return"";
- return cl.map((k,j)=>`<div class="card clue"><div class="tag">الدليل ${j+1} · ${esc(k.type)}</div><b>${esc(k.title)}</b><br>${esc(k.text)}</div>`).reverse().join("")
+ const total=cl.length;
+ return cl.map((k,j)=>{const isNew=(j===total-1&&total>1);
+  const ic=CLUEICON[k.type]||CLUEICON['ورقي'];
+  return `<div class="card clue${isNew?' new':''}">${isNew?'<div class="ribbon">دليل جديد</div>':''}<div class="tag cluehead"><span class="cico">${ic}</span> الدليل ${j+1} · ${esc(k.type)}</div><b>${esc(k.title)}</b><br>${esc(k.text)}</div>`}).reverse().join("")
 }
 function draw(){
  if(S.err){app.innerHTML=`<h2>خطأ</h2><div class="card warn">${esc(S.err)}</div>`;return}
@@ -242,7 +253,7 @@ function draw(){
   app.innerHTML=`<h1>🗂️ ${esc(GAME_NAME)}</h1><div class="tag">${esc(GAME_TAG)}</div>
 <div class="card"><div class="row"><input type="text" id="nm" placeholder="اسمك" value="${esc(S.name)}" oninput="F13.setName(this.value)"><select onchange="F13.setG(this.value)" style="max-width:90px;padding:12px;border-radius:10px;background:#10131a;color:#e9e6df;border:1px solid #333c52"><option value="m" ${S.female?'':'selected'}>ذكر</option><option value="f" ${S.female?'selected':''}>أنثى</option></select></div></div>
 <button class="btn" onclick="F13.create()">🕵️ إنشاء غرفة جديدة</button>
-<div class="card"><input type="text" id="code" placeholder="كود الغرفة (4 حروف)" maxlength="4" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:6px"><button class="btn alt" onclick="F13.join()">دخول الغرفة</button></div>`;return}
+<div class="card"><input type="text" id="code" placeholder="كود الغرفة (4 حروف)" maxlength="4" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:6px"><button class="btn alt" onclick="F13.join()">دخول الغرفة</button></div>`+sndSheetHTML(false)+`<div class="hint center">© 2026 Yousef Sultan</div>`;return}
  const p=pub();let h="";
  if(S.room.status==="lobby"){
   const lvl=pub().level||'medium',mf=pub().mafia===2?2:1,kn=pub().mafiaKnow!==false;
