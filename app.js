@@ -7,15 +7,19 @@ const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storage:window.localStorage,
 const app=document.getElementById("app");
 const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false,cardCase:null};
 const say=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)};
+const SND={on:localStorage.getItem("f13snd")!=="0",ui:localStorage.getItem("f13sndui")!=="0",amb:localStorage.getItem("f13sndamb")!=="0"};
+const saveSnd=()=>{localStorage.setItem("f13snd",SND.on?"1":"0");localStorage.setItem("f13sndui",SND.ui?"1":"0");localStorage.setItem("f13sndamb",SND.amb?"1":"0")};
 // ---------- الأصوات (WebAudio، من غير أي ملفات) ----------
-const SFX=(()=>{let ac=null,noiseBuf=null;
+const SFX=(()=>{let ac=null,noiseBuf=null,master=null,an=null,anBuf=null;
  let amb={type:null,nodes:null,gain:null,base:.03},wantAmb=null;
  const ctx=()=>{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;try{ac=new C()}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
- const tone=(f,dur,type,gain,when,slideTo)=>{const a=ctx();if(!a)return;const t=a.currentTime+(when||0);const o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(gain||.06,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.03)};
+ const bus=()=>{const a=ctx();if(!a)return null;if(!master){master=a.createGain();master.gain.value=.9;master.connect(a.destination);an=a.createAnalyser();an.fftSize=1024;master.connect(an);anBuf=new Float32Array(an.fftSize)}return master};
+ const level=()=>{if(!an)return 0;an.getFloatTimeDomainData(anBuf);let sum=0;for(let i=0;i<anBuf.length;i++)sum+=anBuf[i]*anBuf[i];return Math.sqrt(sum/anBuf.length)};
+ const tone=(f,dur,type,gain,when,slideTo)=>{if(!SND.on||!SND.ui)return;const a=ctx();const out=bus();if(!a||!out)return;if(!a)return;const t=a.currentTime+(when||0);const o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(gain||.06,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.03)};
  const PRESET={theft:{bp:820,drone:110,lfo:.08},blackmail:{bp:600,drone:98,lfo:.12},sabotage:{bp:1250,drone:140,lfo:.2},horror:{bp:400,drone:70,lfo:.05},murder:{bp:500,drone:82,lfo:.07},noir:{bp:700,drone:96,lfo:.06}};
  const noise=()=>{const a=ctx();if(!a)return null;if(!noiseBuf){noiseBuf=a.createBuffer(1,a.sampleRate*2,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}return noiseBuf};
  const stopAmb=()=>{if(!amb.nodes)return;const a=ctx();if(a&&amb.gain){amb.gain.gain.cancelScheduledValues(a.currentTime);amb.gain.gain.setTargetAtTime(.0001,a.currentTime,.15)}const nd=amb.nodes;setTimeout(()=>{nd.forEach(n=>{try{n.stop&&n.stop()}catch(e){}try{n.disconnect&&n.disconnect()}catch(e){}})},600);amb.nodes=null;amb.gain=null;amb.type=null};
- const startAmb=()=>{const a=ctx();if(!a||!wantAmb)return;if(amb.type===wantAmb)return;stopAmb();
+ const startAmb=()=>{if(!SND.on||!SND.amb)return;const a=ctx();if(!a||!wantAmb)return;if(amb.type===wantAmb)return;stopAmb();
   const pr=PRESET[wantAmb]||PRESET.noir;
   const g=a.createGain();g.gain.setValueAtTime(.0001,a.currentTime);g.gain.setTargetAtTime(amb.base,a.currentTime,1.2);g.connect(a.destination);
   const src=a.createBufferSource();src.buffer=noise();src.loop=true;
@@ -33,16 +37,18 @@ const SFX=(()=>{let ac=null,noiseBuf=null;
  };
  return {
   unlock(){ctx()},
-  tap(){tone(520,.05,'triangle',.045)},
-  vote(){tone(360,.07,'square',.04);tone(560,.1,'triangle',.04,.05)},
-  clue(){[660,880,1170].forEach((f,i)=>tone(f,.16,'sine',.055,i*.07))},
+  tap(){tone(760,.09,'triangle',.18);tone(1240,.05,'sine',.07,.01)},
+  vote(){tone(420,.1,'square',.12);tone(640,.14,'triangle',.1,.06)},
+  clue(){[660,880,1170].forEach((f,i)=>tone(f,.2,'sine',.14,i*.07))},
   out(){ if(amb.gain&&ac){const g=amb.gain.gain;g.cancelScheduledValues(ac.currentTime);g.setTargetAtTime(.003,ac.currentTime,.08);g.setTargetAtTime(amb.base,ac.currentTime+1.3,1.0)}
-   tone(190,.45,'sawtooth',.07,0,95);tone(120,.55,'sine',.06,.05,62)},
-  win(){[523,659,784,1047].forEach((f,i)=>tone(f,.3,'sine',.055,i*.1))},
-  lose(){[392,311,262].forEach((f,i)=>tone(f,.34,'sine',.055,i*.13))},
-  amb(t){wantAmb=t||'noir';startAmb()},
+   tone(190,.5,'sawtooth',.16,0,95);tone(120,.6,'sine',.14,.05,62)},
+  win(){[523,659,784,1047].forEach((f,i)=>tone(f,.32,'sine',.14,i*.1))},
+  lose(){[392,311,262].forEach((f,i)=>tone(f,.36,'sine',.14,i*.13))},
+  amb(t){wantAmb=t||'noir';if(!SND.on||!SND.amb){stopAmb();return}startAmb()},
   ambStop(){wantAmb=null;stopAmb()},
-  resumeAmb(){if(wantAmb)startAmb()}
+  resumeAmb(){if(wantAmb)startAmb()},
+  level(){return level()},
+  state(){return ac?ac.state:'none'}
  }})();
 let sfxArmed=false;
 const armSfx=()=>{if(sfxArmed)return;sfxArmed=true;SFX.unlock();SFX.resumeAmb();document.removeEventListener('pointerdown',armSfx,true);document.removeEventListener('touchstart',armSfx,true)};
@@ -200,12 +206,15 @@ const A={
   await A.upd({phase:"end",out:outs||p.out||[],end})
  },
  async again(){if(!isHost())return;await sb.from("rooms").update({status:"lobby",pub:{level:pub().level||'medium',mafia:pub().mafia||1,mafiaKnow:pub().mafiaKnow!==false}}).eq("code",S.code);await sb.from("votes").delete().eq("room",S.code);S.card=null;S.truth=null;S.myVote=null;S.votes=[];S.showCard=false;refresh(true)},
- toggle(k){S[k]=!S[k];draw()}
+ toggle(k){S[k]=!S[k];draw()},
+ sndKey(k){SND[k]=!SND[k];saveSnd();if(!SND.on||!SND.amb)SFX.ambStop();else if(S.room&&pub().crime&&S.room.status!=="lobby"&&pub().phase!=="end")SFX.amb(pub().crime);draw()},
+ muteAll(){SND.on=!SND.on;saveSnd();if(!SND.on)SFX.ambStop();else if(S.room&&pub().crime&&S.room.status!=="lobby"&&pub().phase!=="end")SFX.amb(pub().crime);draw()}
 };
 function el(p){const al=alive(p);return al.length===2?(p.out||[]).filter(u=>(p.outRoles||{})[u]!=='مافيوزي'):al}
-window.F13=A;
+window.F13=A;A.sfx=SFX;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.classList.contains('novoice'))SFX.tap()},true);
-function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):`<button class="btn alt" id="exitbtn" onclick="F13.leave()">🚪 خروج للقائمة</button>`;return ex+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div><h2>${t}</h2>`}
+const muteBtn=()=>`<button class="btn alt sndbtn" onclick="F13.muteAll()" aria-label="كتم الصوت">${SND.on?"🔊":"🔇"}</button>`;
+function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):`<button class="btn alt" id="exitbtn" onclick="F13.leave()">🚪 خروج للقائمة</button>`;return ex+muteBtn()+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div><h2>${t}</h2>`}
 function myCard(){
  if(!S.card)return"";
  const m=S.card.role==='مافيوزي';
@@ -239,7 +248,7 @@ function draw(){
 <div class="card">${S.players.map(x=>`<div>${x.uid===S.room.host_uid?'👑 ':'🙂 '}${esc(x.name)}</div>`).join("")}</div><div class="hint">${S.players.length} لاعب (من 4 ل 20). كل اللاعبين مشتبهين، وواحد منهم بس هو المافيوزي.</div>`+
   (isHost()?`<div class="card">عدد المافيوزي:<div class="row"><button class="btn ${mf===1?'':'alt'}" onclick="F13.setMafia(1)">1</button><button class="btn ${mf===2?'':'alt'}" ${S.players.length<7?'disabled':''} onclick="F13.setMafia(2)">2 (من 7 لاعبين)</button></div></div>`+
    (mf===2?`<div class="card">المافيوزيين يعرفوا بعض؟<div class="row"><button class="btn ${kn?'':'alt'}" onclick="F13.setKnow(true)">أيوه، يعرفوا بعض</button><button class="btn ${kn?'alt':''}" onclick="F13.setKnow(false)">لأ، كل واحد لوحده</button></div></div>`:"")+
-   `<div class="card">مستوى الصعوبة:<div class="row">${[['easy','سهل'],['medium','متوسط'],['hard','صعب']].map(x=>`<button class="btn ${lvl===x[0]?'':'alt'}" onclick="F13.setLevel('${x[0]}')">${x[1]}</button>`).join('')}</div><div class="hint">سهل: أدلة أوضح. صعب: أدلة بتشير لناس كتير والتشويش أكتر (بس الحل ليه دايمًا إجابة واحدة).</div></div>`+
+   `<div class="card">مستوى الصعوبة:<div class="row">${[['easy','سهل'],['medium','متوسط'],['hard','صعب']].map(x=>`<button class="btn ${lvl===x[0]?'':'alt'}" onclick="F13.setLevel('${x[0]}')">${x[1]}</button>`).join('')}</div><div class="hint">سهل: أدلة أوضح. صعب: أدلة بتشير لناس كتير والتشويش أكتر (بس الحل ليه دايمًا إجابة واحدة).</div></div><div class="card sndcard"><b>الصوت</b><div class="sndrow"><button class="btn ${SND.ui?"":"alt"}" onclick="F13.sndKey('ui')">أصوات الواجهة: ${SND.ui?"شغالة":"مقفولة"}</button><button class="btn ${SND.amb?"":"alt"}" onclick="F13.sndKey('amb')">الخلفية الصوتية: ${SND.amb?"شغالة":"مقفولة"}</button><button class="btn ${SND.on?"":"red"}" onclick="F13.muteAll()">${SND.on?"🔊 الصوت شغال":"🔇 الصوت مقفول"}</button></div><div class="hint">الاختيار بيتحفظ على الجهاز ده لوحده.</div></div>`+
    `<button class="btn red" ${S.players.length<MINP||S.players.length>MAXP?'disabled':''} onclick="F13.start()">ابدأ القضية 🔎</button>`:`<div class="hint center">المستوى: ${LVN[lvl]} · المافيوزي: ${mf}${mf===2?(kn?' (يعرفوا بعض)':' (مش عارفين بعض)'):''}</div><div class="hint center">مستنيين صاحب الغرفة يبدأ...</div>`)+
   `<button class="btn alt" onclick="F13.leave()">خروج</button>`
  }else if(p.phase==="play"||p.phase==="result"||p.phase==="brief"){
