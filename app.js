@@ -227,6 +227,20 @@ function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقف
 function volRow(k,label){const v=Math.round(SND[k+"Vol"]*100);return `<label class="volrow"><span class="volLab"><span>${label}</span><b id="vol_${k}">${v}%</b></span><input class="vol" type="range" min="0" max="100" step="5" value="${v}" aria-label="${label}" oninput="F13.sndVol('${k}',this.value)"></label>`}
 function sndCardHTML(close){return `<div class="card sndcard"><div class="sndhead"><b>الصوت</b>${close?`<button class="btn alt sndclose" onclick="F13.sndSheet()">إغلاق</button>`:""}</div><div class="sndrow"><button class="btn ${SND.ui?"":"alt"}" onclick="F13.sndKey('ui')">أصوات الواجهة: ${SND.ui?"شغالة":"مقفولة"}</button>${volRow("ui","مستوى أصوات الواجهة")}<button class="btn ${SND.amb?"":"alt"}" onclick="F13.sndKey('amb')">الخلفية الصوتية: ${SND.amb?"شغالة":"مقفولة"}</button>${volRow("amb","مستوى الخلفية الصوتية")}<button class="btn ${SND.on?"":"red"}" onclick="F13.muteAll()">${SND.on?"🔊 الصوت شغال":"🔇 الصوت مقفول"}</button></div><div class="hint">الاختيار والمستويات بيتحفظوا على الجهاز ده لوحده.</div></div>`}
 function sndSheetHTML(close){return sndCardHTML(close)}
+function actionBar(){
+ if(!S.room||S.room.status==="lobby")return "";
+ const p=pub();
+ if(p.phase!=="play"&&p.phase!=="result"&&p.phase!=="vote")return "";
+ if(p.phase==="vote"){
+  if(isHost())return `<div class="actionbar"><button class="btn red" onclick="F13.tally()">🛑 اقفل التصويت وأعلن النتيجة</button></div>`;
+  const me=el(p).includes(S.uid);
+  if(!me)return "";
+  const v=S.myVote?`صوتك: ${esc(pname(S.myVote))}`:"لسه مصوّتش";
+  return `<div class="actionbar"><div class="barstat ${S.myVote?'on':''}">${v}<span class="hint"> · تقدر تغيّره لحد ما النتيجة تتعلن</span></div></div>`;
+ }
+ if(isHost())return `<div class="actionbar"><button class="btn red" onclick="F13.openVote()">🛑 إنهاء الجولة وفتح التصويت</button></div>`;
+ return "";
+}
 function roundRail(p){const total=Math.max(1,p.total||6),n=Math.min(total,(p.round||0)+1);
  return `<div class="rail"><span class="railLabel">الجولة ${n} من ${total}</span><span class="dots">${Array.from({length:total},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join("")}</span></div>`}
 function myCard(){
@@ -312,7 +326,9 @@ function draw(){
  }
  document.body.dataset.crime=(S.room&&S.room.status!=='lobby'&&p.crime)?p.crime:'';
 {const sc=SCENES[p.setting]?p.setting:'noir';document.body.dataset.scene=(S.room&&S.room.status!=='lobby')?sc:'noir';const md=(SCENES[sc]||{}).m;if(md&&S.room&&S.room.status!=='lobby'&&p.phase!=='end')h=h.replace('</h2>','</h2><div class="mood">'+md+'</div>')}
+ h+=actionBar();
  app.innerHTML=h;
+ document.body.classList.toggle("hasbar",!!document.querySelector(".actionbar"));
 }
 window.addEventListener("load",()=>{init().then(()=>{if(S.code)sub()})});
 })();
