@@ -182,3 +182,6 @@ body.hasbar #app{padding-bottom:104px}
 .scp{font-size:13px;padding:5px 10px;border-radius:999px;background:#1c2338;border:1px solid #333c52;color:#cfd6e6}
 .scp.m{background:rgba(255,107,107,.1);border-color:rgba(255,107,107,.45);color:#ffb3b3}
 .scfoot{font-size:12.5px;color:#8d97ad;border-top:1px dashed #333c52;padding-top:10px}
+.voteprog{text-align:center;font-size:15px;color:#9aa0ad;margin:10px 0 2px;font-weight:700}
+.voteprog b{color:#f2c14e;font-size:17px}
+.voteprog.done{color:#7ee2a0}
