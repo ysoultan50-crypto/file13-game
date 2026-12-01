@@ -1,0 +1,106 @@
+// الجاني بينكم - دردشة صوتية (WebRTC mesh، الإشارات عبر Supabase Realtime، بدون أي سيرفر مدفوع)
+(function(){
+const ICE=[{urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]},
+ {urls:["turn:openrelay.metered.ca:80","turn:openrelay.metered.ca:443","turn:openrelay.metered.ca:443?transport=tcp"],username:"openrelayproject",credential:"openrelayproject"}];
+const V={joined:false,code:"",ch:null,stream:null,micWanted:true,deaf:false,hostMuted:false,noMic:false,open:false,peers:{},pres:{},speaking:{},local:null,err:""};
+let ac=null,tickId=null;
+const ctx=()=>window.F13VCTX?window.F13VCTX():{code:"",uid:"",players:[],hostUid:"",outs:[],live:false};
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const AC=()=>{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(C)try{ac=new C()}catch(e){}}if(ac&&ac.state==="suspended")ac.resume();return ac};
+function analyser(stream){const a=AC();if(!a)return null;try{const n=a.createAnalyser();n.fftSize=512;a.createMediaStreamSource(stream).connect(n);return {n,b:new Float32Array(n.fftSize)}}catch(e){return null}}
+function rms(an){if(!an)return 0;an.n.getFloatTimeDomainData(an.b);let s=0;for(let i=0;i<an.b.length;i++)s+=an.b[i]*an.b[i];return Math.sqrt(s/an.b.length)}
+const isOut=u=>{const c=ctx();return c.live&&(c.outs||[]).includes(u)};
+const micOn=()=>!!V.stream&&V.micWanted&&!V.deaf&&!V.hostMuted&&!isOut(ctx().uid);
+function applyMic(){if(V.stream)V.stream.getAudioTracks().forEach(t=>t.enabled=micOn());track()}
+function track(){if(!V.ch||!V.joined)return;V.ch.track({uid:ctx().uid,mic:micOn(),deaf:V.deaf,hm:V.hostMuted,nomic:V.noMic}).catch(()=>{})}
+function applyPlayback(){Object.keys(V.peers).forEach(u=>{const p=V.peers[u];if(!p.el)return;const pr=V.pres[u]||{};p.el.muted=V.deaf||!!pr.hm||isOut(u)})}
+function send(to,kind,data){if(V.ch)V.ch.send({type:"broadcast",event:"sig",payload:{to,from:ctx().uid,kind,data}})}
+function setTr(p,tr){p.tr=tr;try{tr.direction="sendrecv"}catch(e){}if(V.stream){const t=V.stream.getAudioTracks()[0];if(t)tr.sender.replaceTrack(t).catch(()=>{})}}
+function mkPeer(u,mk){
+ if(V.peers[u])return V.peers[u];
+ const pc=new RTCPeerConnection({iceServers:ICE});const p={pc,el:null,an:null,pend:[],ready:false,t0:Date.now(),gone:0};V.peers[u]=p;
+ if(mk)setTr(p,pc.addTransceiver("audio",{direction:"sendrecv"}));
+ pc.onicecandidate=e=>{if(e.candidate)send(u,"ice",e.candidate.toJSON())};
+ pc.ontrack=e=>{const s=e.streams[0]||new MediaStream([e.track]);if(!p.el){const a=document.createElement("audio");a.autoplay=true;a.playsInline=true;a.style.display="none";document.body.appendChild(a);p.el=a}p.el.srcObject=s;p.el.play().catch(()=>{});p.an=analyser(s);applyPlayback()};
+ pc.onconnectionstatechange=()=>{if(pc.connectionState==="failed"&&ctx().uid<u)offer(u,true)};
+ return p}
+async function offer(u,restart){const p=mkPeer(u,true);try{const o=await p.pc.createOffer({iceRestart:!!restart});await p.pc.setLocalDescription(o);send(u,"offer",p.pc.localDescription)}catch(e){}}
+async function onSig(m){
+ if(!V.joined||!m||m.to!==ctx().uid)return;const u=m.from;
+ if(m.kind==="reset"){dropPeer(u);return}
+ if(m.kind==="hm"){if(u===ctx().hostUid){V.hostMuted=!!m.data;applyMic();draw()}return}
+ const p=mkPeer(u);
+ try{
+  if(m.kind==="offer"){await p.pc.setRemoteDescription(m.data);p.ready=true;if(!p.tr){const t=p.pc.getTransceivers()[0];if(t)setTr(p,t)}for(const c of p.pend)await p.pc.addIceCandidate(c).catch(()=>{});p.pend=[];const a=await p.pc.createAnswer();await p.pc.setLocalDescription(a);send(u,"answer",p.pc.localDescription)}
+  else if(m.kind==="answer"){await p.pc.setRemoteDescription(m.data);p.ready=true;for(const c of p.pend)await p.pc.addIceCandidate(c).catch(()=>{});p.pend=[]}
+  else if(m.kind==="ice"){if(p.ready)await p.pc.addIceCandidate(m.data).catch(()=>{});else p.pend.push(m.data)}
+ }catch(e){}}
+function dropPeer(u){const p=V.peers[u];if(!p)return;try{p.pc.close()}catch(e){}if(p.el){p.el.srcObject=null;p.el.remove()}delete V.peers[u]}
+function sync(){
+ const st=V.ch.presenceState();const me=ctx().uid;V.pres={};
+ Object.keys(st).forEach(k=>{const m=st[k][st[k].length-1];if(m&&m.uid)V.pres[m.uid]=m});
+ Object.keys(V.pres).forEach(u=>{if(u!==me&&!V.peers[u]&&me<u)offer(u)});
+  applyPlayback();draw()}
+async function join(){
+ const c=ctx();if(V.joined||!c.code)return;
+ AC();V.err="";V.noMic=false;
+ try{V.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});V.local=analyser(V.stream)}
+ catch(e){V.stream=null;V.noMic=true;V.err="مفيش إذن للميكروفون، هتسمع بس. تقدر تدّي الإذن من إعدادات المتصفح وتدخل تاني."}
+ V.joined=true;V.code=c.code;V.open=true;
+ const sb=window.F13SB;
+ V.ch=sb.channel("voice-"+c.code,{config:{presence:{key:c.uid},broadcast:{self:false}}});
+ V.ch.on("presence",{event:"sync"},sync).on("broadcast",{event:"sig"},e=>onSig(e.payload));
+ V.ch.subscribe(s=>{if(s==="SUBSCRIBED")track()});
+ applyMic();draw();startTick()}
+function leave(){
+ if(V.ch){try{V.ch.untrack()}catch(e){}try{window.F13SB.removeChannel(V.ch)}catch(e){}V.ch=null}
+ Object.keys(V.peers).forEach(dropPeer);
+ if(V.stream){V.stream.getTracks().forEach(t=>t.stop());V.stream=null}
+ V.joined=false;V.code="";V.pres={};V.speaking={};V.hostMuted=false;V.deaf=false;V.micWanted=true;V.local=null;stopTick();draw()}
+function startTick(){if(tickId)return;tickId=setInterval(tick,120)}
+function stopTick(){clearInterval(tickId);tickId=null}
+function tick(){
+ const me=ctx().uid;let ch=false;const sp={};
+ Object.keys(V.peers).forEach(u=>{const p=V.peers[u];
+  if(!V.pres[u]){if(!p.gone)p.gone=Date.now();else if(Date.now()-p.gone>6000)dropPeer(u);return}
+  p.gone=0;
+  if(me<u&&p.pc.connectionState!=="connected"&&Date.now()-p.t0>9000){send(u,"reset");dropPeer(u);offer(u)}});
+ Object.keys(V.pres).forEach(u=>{if(u!==me&&!V.peers[u]&&me<u)offer(u)});
+ sp[me]=micOn()&&rms(V.local)>0.015;
+ Object.keys(V.peers).forEach(u=>{const pr=V.pres[u]||{};sp[u]=!!pr.mic&&!(V.deaf||pr.hm||isOut(u))&&rms(V.peers[u].an)>0.015});
+ Object.keys(sp).forEach(u=>{if(!!V.speaking[u]!==sp[u]){ch=true}});V.speaking=sp;
+ if(ch)paint();
+ // الأموات يتكتموا تلقائي، وبعد نهاية اللعبة بيرجعوا
+ if(V.stream){const want=micOn();const t=V.stream.getAudioTracks()[0];if(t&&t.enabled!==want){applyMic()}}
+ applyPlayback()}
+function paint(){document.querySelectorAll("[data-vu]").forEach(e=>{const u=e.getAttribute("data-vu");e.classList.toggle("spk",!!V.speaking[u])})}
+function icon(u){const pr=V.pres[u];const me=ctx().uid;if(u===me&&V.joined)return micOn()?"🎙️":(V.noMic?"👂":"🔇");if(!pr)return "";if(pr.nomic)return "👂";if(pr.deaf)return "🎧";return pr.mic?"🎙️":"🔇"}
+function badge(u){return `<span class="vi" data-vu="${esc(u)}">${V.joined?icon(u):""}</span>`}
+function draw(){
+ let d=document.getElementById("vdock");
+ const c=ctx();
+ if(!c.code){if(d)d.remove();if(V.joined)leave();return}
+ if(V.joined&&V.code!==c.code){leave();return}
+ if(!d){d=document.createElement("div");d.id="vdock";document.body.appendChild(d)}
+ const host=c.uid===c.hostUid;
+ let h="";
+ if(!V.joined){h=`<button class="vbtn vjoin novoice" onclick="F13V.join()">🎙️ ادخل الصوت</button>`}
+ else{
+  const out=isOut(c.uid);
+  h=`<div class="vbar"><button class="vbtn ${micOn()?"":"off"}" onclick="F13V.mic()" aria-label="ميكروفون">${micOn()?"🎙️":"🔇"}</button><button class="vbtn ${V.deaf?"off":""}" onclick="F13V.deafen()" aria-label="سماعة">${V.deaf?"🔕":"🎧"}</button><button class="vbtn" onclick="F13V.toggle()" aria-label="اللاعبين">👥</button><button class="vbtn" onclick="F13V.leave()" aria-label="اخرج من الصوت">✖</button></div>`;
+  if(V.err)h+=`<div class="vnote">${esc(V.err)}</div>`;
+  if(V.hostMuted)h+=`<div class="vnote">صاحب الغرفة كتم الميكروفون بتاعك.</div>`;
+  else if(out)h+=`<div class="vnote">إنت خارج التحقيق، الميكروفون مكتوم لحد آخر القضية.</div>`;
+  if(V.open){h+=`<div class="vlist">`+c.players.map(p=>{const inV=p.uid===c.uid||!!V.pres[p.uid];const hm=(V.pres[p.uid]||{}).hm;
+   return `<div class="vrow ${inV?"":"dim"}" data-vu="${esc(p.uid)}"><span class="vname">${esc(p.name)}${p.uid===c.uid?" (إنت)":""}</span><span class="vst">${inV?icon(p.uid):""}</span>${host&&p.uid!==c.uid&&inV?`<button class="vmute novoice" onclick="F13V.hostMute('${esc(p.uid)}',${hm?"false":"true"})">${hm?"فك الكتم":"كتم"}</button>`:""}</div>`}).join("")+`</div>`}
+ }
+ if(d.dataset.h!==h){d.dataset.h=h;d.innerHTML=h}
+ paint()}
+window.F13V={join,leave,
+ mic(){if(V.hostMuted||isOut(ctx().uid))return;if(V.noMic){V.err="مفيش إذن للميكروفون. فعّله من إعدادات المتصفح وادخل الصوت تاني.";draw();return}V.micWanted=!V.micWanted;if(V.deaf&&V.micWanted)V.deaf=false;applyMic();applyPlayback();draw()},
+ deafen(){V.deaf=!V.deaf;applyMic();applyPlayback();draw()},
+ toggle(){V.open=!V.open;draw()},
+ hostMute(u,val){const c=ctx();if(c.uid!==c.hostUid)return;send(u,"hm",!!val);if(V.pres[u])V.pres[u].hm=!!val;draw()},
+ update:draw,badge,
+ debug(){return {joined:V.joined,mic:micOn(),deaf:V.deaf,hostMuted:V.hostMuted,noMic:V.noMic,speaking:V.speaking,pres:V.pres,peers:Object.keys(V.peers).map(u=>({u,state:V.peers[u].pc.connectionState,ice:V.peers[u].pc.iceConnectionState,muted:V.peers[u].el&&V.peers[u].el.muted,tr:V.peers[u].pc.getTransceivers().map(t=>t.mid+":"+t.direction+"/"+t.currentDirection+"/"+t.receiver.track.muted).join(","),level:rms(V.peers[u].an)}))}}};
+})();
