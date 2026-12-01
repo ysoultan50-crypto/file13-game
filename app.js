@@ -5,7 +5,7 @@ const SCENES={noir:{m:""},hotel:{m:"🌙 ليلة مطيرة في الفندق. 
 const SB_URL="https://yqoavxrpgeiucihdfqyn.supabase.co", SB_KEY="sb_publishable_Rtr67gV03a59Q4LQ5CAB0A_Lw8xKrm8";
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storage:window.localStorage,persistSession:true,autoRefreshToken:true}});
 const app=document.getElementById("app");
-const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false,cardCase:null,showSnd:false};
+const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,optVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false,cardCase:null,showSnd:false};
 const say=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)};
 const SND={on:localStorage.getItem("f13snd")!=="0",ui:localStorage.getItem("f13sndui")!=="0",amb:localStorage.getItem("f13sndamb")!=="0",uiVol:(()=>{const v=parseFloat(localStorage.getItem("f13snduivol"));return isNaN(v)?1:Math.min(1,Math.max(0,v))})(),ambVol:(()=>{const v=parseFloat(localStorage.getItem("f13sndambvol"));return isNaN(v)?1:Math.min(1,Math.max(0,v))})()};
 const saveSnd=()=>{localStorage.setItem("f13snd",SND.on?"1":"0");localStorage.setItem("f13sndui",SND.ui?"1":"0");localStorage.setItem("f13sndamb",SND.amb?"1":"0");localStorage.setItem("f13snduivol",String(SND.uiVol));localStorage.setItem("f13sndambvol",String(SND.ambVol))};
@@ -96,10 +96,11 @@ async function refresh(force){
   if(isHost()&&!S.truth){const t=await sb.from("secrets").select("truth").eq("room",S.code).maybeSingle();S.truth=t.data?t.data.truth:null}
   const ph=pub().phase;
   if(ph==="vote"){
-   if(isHost()){const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().voteRound);S.votes=v.data||[];
+   if(isHost()){const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().voteRound);S.votes=v.data||[];S.myVote=((S.votes.find(x=>x.voter_uid===S.uid)||{}).target_uid)||null;
     const k=pub().voteRound+":"+S.votes.length;if((pub().voteCount||0)!==S.votes.length&&S._vck!==k){S._vck=k;A.upd({voteCount:S.votes.length})}}
    else{const v=await sb.from("votes").select("*").eq("room",S.code).eq("round",pub().voteRound).eq("voter_uid",S.uid).maybeSingle();S.myVote=v.data?v.data.target_uid:null}
-  }else{S.myVote=null;S.votes=[]}
+   const o=S.optVote;if(o&&o.round===pub().voteRound){if(S.myVote===o.target)S.optVote=null;else if(Date.now()<o.until)S.myVote=o.target;else S.optVote=null}else S.optVote=null
+  }else{S.myVote=null;S.votes=[];S.optVote=null}
  }else if(S.card||S.cardCase){S.card=null;S.cardCase=null;S.showCard=false}
  const sig=JSON.stringify([S.room,S.players.map(x=>x.uid),S.card?1:0,S.truth?1:0,S.votes.length,S.myVote]);
  if(sig!==lastSig){lastSig=sig;draw()}
@@ -129,7 +130,7 @@ const A={
  async exitRoom(){if(!isHost())return;if(!S.confirmExit){S.confirmExit=true;draw();return}S.confirmExit=false;const r=await sb.from("rooms").update({status:"closed"}).eq("code",S.code);if(r.error)return say(r.error.message);A.leave()},
  cancelExit(){S.confirmExit=false;draw()},
  async install(){if(!deferredInstall)return;const d=deferredInstall;deferredInstall=null;draw();try{await d.prompt();await d.userChoice}catch(e){}},
- leave(){S.code="";S.room=null;S.card=null;S.cardCase=null;S.truth=null;S.myVote=null;localStorage.removeItem("f13room");draw()},
+ leave(){S.code="";S.room=null;S.card=null;S.cardCase=null;S.truth=null;S.myVote=null;S.optVote=null;localStorage.removeItem("f13room");draw()},
  async setLevel(v){const r=await sb.from("rooms").update({pub:{...pub(),level:v}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
  async setMafia(n){const r=await sb.from("rooms").update({pub:{...pub(),mafia:n}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
  async setKnow(v){const r=await sb.from("rooms").update({pub:{...pub(),mafiaKnow:v}}).eq("code",S.code);if(r.error)say(r.error.message);await refresh(true)},
@@ -182,7 +183,7 @@ const A={
   await A.upd({phase:"play",clues:cl,nclues:cl.length,round:first?0:(p.round||0)+1,tie:false,lastOut:null,noElim:false,lastRole:""})
  },
  async openVote(){if(!isHost())return;if(pub().phase==="vote")return;await A.upd({phase:"vote",voteRound:(pub().voteRound||0)+1,tie:false,revote:false,lastOut:null,noElim:false,lastRole:"",newClue:false,voteCount:0})},
- async vote(t){const p=pub();if(!el(p).includes(S.uid))return;const r=await sb.from("votes").upsert({room:S.code,round:p.voteRound,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"});if(r.error)return say(r.error.message);S.myVote=t;SFX.vote();draw()},
+ async vote(t){const p=pub();if(!el(p).includes(S.uid))return;const prev=S.myVote;S.myVote=t;S.optVote={round:p.voteRound,target:t,until:Date.now()+8000};SFX.vote();draw();let r;try{r=await sb.from("votes").upsert({room:S.code,round:p.voteRound,voter_uid:S.uid,target_uid:t},{onConflict:"room,round,voter_uid"})}catch(e){r={error:{message:"الاتصال اتقطع، حاول تاني"}}}if(r.error&&S.myVote===t){S.myVote=prev;S.optVote=null;say(r.error.message);draw()}},
  // ---------- الفرز ----------
  async tally(){
   if(!isHost())return;
