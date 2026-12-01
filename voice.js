@@ -4,7 +4,7 @@ const LK_SRC="https://cdn.jsdelivr.net/npm/livekit-client@2.26.1/dist/livekit-cl
 const TOKEN_URL="https://yqoavxrpgeiucihdfqyn.supabase.co/functions/v1/livekit-token";
 const ICE=[{urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]},
  {urls:["turn:openrelay.metered.ca:80","turn:openrelay.metered.ca:443","turn:openrelay.metered.ca:443?transport=tcp"],username:"openrelayproject",credential:"openrelayproject"}];
-const V={mode:"p2p",lk:null,joined:false,code:"",ch:null,stream:null,micWanted:true,deaf:false,hostMuted:false,noMic:false,open:false,peers:{},pres:{},speaking:{},local:null,err:"",priv:"all",dd:null,t3:null,dpe:{},lk2:null,t2:null,pp:null,privTry:0,raw:null,sets:false};
+const V={mode:"p2p",lk:null,joined:false,code:"",ch:null,stream:null,micWanted:true,deaf:false,hostMuted:false,noMic:false,open:false,peers:{},pres:{},speaking:{},local:null,err:"",priv:"all",dd:null,t3:null,dpe:{},dan:{},lk2:null,t2:null,pp:null,privTry:0,raw:null,sets:false};
 const LS=(k,d)=>{try{const v=localStorage.getItem("f13v_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}};const SS=(k,v)=>{try{localStorage.setItem("f13v_"+k,JSON.stringify(v))}catch(e){}};
 V.gain=LS("gain",100);V.vol=LS("vol",{});let gnode=null;
 let ac=null,tickId=null;
@@ -56,7 +56,7 @@ async function connectLK(c){
   const me=c.players.find(p=>p.uid===c.uid);
   const [,r]=await Promise.all([LOAD(),fetch(TOKEN_URL,{method:"POST",headers:{"Content-Type":"application/json",apikey:window.F13KEY,Authorization:"Bearer "+session.access_token},body:JSON.stringify({room:c.code,uid:c.uid,name:me?me.name:""})})]);
   if(!r.ok)throw 0;const {token,url}=await r.json();if(!token)throw 0;
-  const LK=window.LivekitClient;const room=new LK.Room({adaptiveStream:false,dynacast:false});
+  const LK=window.LivekitClient;const room=new LK.Room({adaptiveStream:false,dynacast:false,stopLocalTrackOnUnpublish:false});
   room.on(LK.RoomEvent.TrackSubscribed,(track,pub,part)=>{if(track.kind!=="audio")return;const u=part.identity;const s=new MediaStream([track.mediaStreamTrack]);let p=V.peers[u];if(!p){p=V.peers[u]={pc:null,el:null,an:null,pend:[],ready:true,t0:Date.now(),gone:0}}
    if(!p.el){const a=document.createElement("audio");a.autoplay=true;a.playsInline=true;a.style.display="none";document.body.appendChild(a);p.el=a}
    p.el.srcObject=s;p.el.play().catch(()=>{});p.an=analyser(s);applyPlayback()});
@@ -72,7 +72,7 @@ async function connectPriv(c){
  if(V.lk2||V.privTry>=3||V.mode!=="lk")return;V.privTry++;
  try{
   const [,{token,url}]=await Promise.all([LOAD(),tokenFor(c,"mafia")]);if(!token)throw 0;
-  const LK=window.LivekitClient;const room=new LK.Room({adaptiveStream:false,dynacast:false});
+  const LK=window.LivekitClient;const room=new LK.Room({adaptiveStream:false,dynacast:false,stopLocalTrackOnUnpublish:false});
   room.on(LK.RoomEvent.TrackSubscribed,(track,pub,part)=>{if(track.kind!=="audio")return;const s=new MediaStream([track.mediaStreamTrack]);if(!V.pp)V.pp={u:part.identity,el:null,an:null};V.pp.u=part.identity;
    if(!V.pp.el){const a=document.createElement("audio");a.autoplay=true;a.playsInline=true;a.style.display="none";document.body.appendChild(a);V.pp.el=a}
    V.pp.el.srcObject=s;V.pp.el.play().catch(()=>{});V.pp.an=analyser(s);applyPlayback()});
@@ -87,8 +87,8 @@ async function connectDead(c){
  if(V.dd||V._dc||V.mode!=="lk")return;V._dc=1;
  try{
   const [,{token,url}]=await Promise.all([LOAD(),tokenFor(c,"dead")]);if(!token)throw 0;
-  const LK=window.LivekitClient;const room=new LK.Room({adaptiveStream:false,dynacast:false});
-  room.on(LK.RoomEvent.TrackSubscribed,(track,pub,part)=>{if(track.kind!=="audio")return;const s=new MediaStream([track.mediaStreamTrack]);let a=V.dpe[part.identity];if(!a){a=document.createElement("audio");a.autoplay=true;a.playsInline=true;a.style.display="none";document.body.appendChild(a);V.dpe[part.identity]=a}a.srcObject=s;a.muted=V.deaf;a.play().catch(()=>{})});
+  const LK=window.LivekitClient;const room=new LK.Room({adaptiveStream:false,dynacast:false,stopLocalTrackOnUnpublish:false});
+  room.on(LK.RoomEvent.TrackSubscribed,(track,pub,part)=>{if(track.kind!=="audio")return;const s=new MediaStream([track.mediaStreamTrack]);let a=V.dpe[part.identity];if(!a){a=document.createElement("audio");a.autoplay=true;a.playsInline=true;a.style.display="none";document.body.appendChild(a);V.dpe[part.identity]=a}a.srcObject=s;a.muted=V.deaf;a.play().catch(()=>{});V.dan[part.identity]=analyser(s)});
   await room.connect(url,token);
   if(V.stream){const t=V.stream.getAudioTracks()[0];if(t){V.t3=t.clone();V.t3.enabled=false;await room.localParticipant.publishTrack(V.t3,{source:LK.Track.Source.Microphone,name:"mic"})}}
   V.dd=room;applyMic();draw()
@@ -98,7 +98,7 @@ async function repub(){
  try{const LK=window.LivekitClient;const lp=V.lk.localParticipant;const pub=lp.getTrackPublication(LK.Track.Source.Microphone);
   if(!pub){const t=V.stream.getAudioTracks()[0];if(t){await lp.publishTrack(t,{source:LK.Track.Source.Microphone,name:"mic"});applyMic();draw()}}}catch(e){}
  V._rp=0}
-function dropDead(){if(V.dd){try{V.dd.disconnect()}catch(e){}V.dd=null}if(V.t3){try{V.t3.stop()}catch(e){}V.t3=null}Object.keys(V.dpe).forEach(k=>{try{V.dpe[k].srcObject=null;V.dpe[k].remove()}catch(e){}});V.dpe={};V._dc=0}
+function dropDead(){if(V.dd){try{V.dd.disconnect()}catch(e){}V.dd=null}if(V.t3){try{V.t3.stop()}catch(e){}V.t3=null}Object.keys(V.dpe).forEach(k=>{try{V.dpe[k].srcObject=null;V.dpe[k].remove()}catch(e){}});V.dpe={};V.dan={};V._dc=0}
 let enfSig="";
 function enforce(c){
  if(!c.code||c.uid!==c.hostUid)return;const sig=c.code+"|"+(c.outs||[]).join(",")+"|"+c.live+"|"+c.final;if(sig===enfSig)return;enfSig=sig;
@@ -188,5 +188,5 @@ window.F13V={join,askAllow,askNo,leave,
  togglePriv(){if(!V.lk2)return;V.priv=V.priv==="friends"?"all":"friends";applyMic();draw()},
  hostMute(u,val){const c=ctx();if(c.uid!==c.hostUid)return;send(u,"hm",!!val);if(V.pres[u])V.pres[u].hm=!!val;draw()},
  update:draw,badge,
- debug(){return {dd:!!V.dd,priv:V.priv,lk2:!!V.lk2,gain:V.gain,ppLevel:V.pp?rms(V.pp.an):-1,mode:V.mode,joined:V.joined,mic:micOn(),deaf:V.deaf,hostMuted:V.hostMuted,noMic:V.noMic,err:V.err,speaking:V.speaking,pres:V.pres,peers:Object.keys(V.peers).map(u=>({u,state:V.peers[u].pc?V.peers[u].pc.connectionState:'lk',muted:V.peers[u].el&&V.peers[u].el.muted,level:rms(V.peers[u].an)}))}}};
+ debug(){return {t3:V.t3?{en:V.t3.enabled,rs:V.t3.readyState,mu:V.t3.muted}:null,pubs:V.dd?[...V.dd.localParticipant.audioTrackPublications.values()].map(p=>({m:p.isMuted,sid:!!p.trackSid})):null,deadLevels:Object.keys(V.dan).map(k=>+rms(V.dan[k]).toFixed(3)),dd:!!V.dd,priv:V.priv,lk2:!!V.lk2,gain:V.gain,ppLevel:V.pp?rms(V.pp.an):-1,mode:V.mode,joined:V.joined,mic:micOn(),deaf:V.deaf,hostMuted:V.hostMuted,noMic:V.noMic,err:V.err,speaking:V.speaking,pres:V.pres,peers:Object.keys(V.peers).map(u=>({u,state:V.peers[u].pc?V.peers[u].pc.connectionState:'lk',muted:V.peers[u].el&&V.peers[u].el.muted,level:rms(V.peers[u].an)}))}}};
 })();
