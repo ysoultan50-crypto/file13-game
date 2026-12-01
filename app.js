@@ -148,7 +148,7 @@ const A={
   const mf=(pub().mafia===2&&n>=7)?2:1, know=pub().mafiaKnow!==false;
   const avoid=[...(pub().played||[])];try{avoid.push(...(JSON.parse(localStorage.getItem("f13played")||"[]")))}catch(e){}
   const g=generateCase(S.players.map(p=>({name:p.name,female:p.female})),0,{mafia:mf,level:lvl,mafiaKnow:know,avoid});
-  await sb.from("cards").delete().eq("room",S.code);await sb.from("secrets").delete().eq("room",S.code);await sb.from("votes").delete().eq("room",S.code);
+  await sb.from("cards").delete().eq("room",S.code);await sb.from("secrets").delete().eq("room",S.code);await sb.from("votes").delete().eq("room",S.code);await sb.from("chat").delete().eq("room",S.code);
   const rows=S.players.map((p,i)=>{const c=g.cards[i];const k={role:c.role,goal:c.goal};if(c.how)k.how=c.how;if(c.partner)k.partner=c.partner;return {room:S.code,player_uid:p.uid,card:k}});
   let e=(await sb.from("cards").insert(rows)).error;
   if(e){ // الصفوف القديمة لسه موجودة: نكتب فوقها بدل ما نضيف
@@ -229,7 +229,7 @@ const A={
 };
 function el(p){const al=alive(p);return al.length===2?(p.out||[]).filter(u=>(p.outRoles||{})[u]!=='مافيوزي'):al}
 window.F13=A;A.sfx=SFX;
-window.F13VCTX=()=>({code:(S.code&&S.room)?S.code:"",uid:S.uid,players:S.players,hostUid:S.room?S.room.host_uid:"",outs:pub().out||[],live:!!(S.room&&S.room.status!=="lobby"&&pub().phase!=="end")});
+window.F13VCTX=()=>({code:(S.code&&S.room)?S.code:"",uid:S.uid,pair:!!(S.card&&S.card.role==="مافيوزي"&&S.card.partner),name:S.name,players:S.players,hostUid:S.room?S.room.host_uid:"",outs:pub().out||[],live:!!(S.room&&S.room.status!=="lobby"&&pub().phase!=="end")});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.classList.contains('novoice'))SFX.tap()},true);
 const muteBtn=()=>`<button class="btn alt sndbtn" onclick="F13.sndSheet()" aria-label="إعدادات الصوت">${SND.on?"🔊":"🔇"}</button>`;
 function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):`<button class="btn alt" id="exitbtn" onclick="F13.leave()">🚪 خروج للقائمة</button>`;return ex+muteBtn()+(S.showSnd?sndSheetHTML(true):"")+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div>`+((S.room&&S.room.status!=="lobby"&&pub().phase!=="end")?roundRail(pub()):"")+`<h2>${t}</h2>`}
@@ -279,7 +279,7 @@ function cluesHTML(p){
   return `<div class="card clue${isNew?' new':''}">${isNew?'<div class="ribbon">دليل جديد</div>':''}<div class="tag cluehead"><span class="cico">${ic}</span> الدليل ${j+1} · ${esc(k.type)}</div><b>${esc(k.title)}</b><br>${esc(k.text)}</div>`}).reverse().join("")
 }
 function draw(){
- setTimeout(()=>{window.F13V&&F13V.update()},0);
+ setTimeout(()=>{window.F13V&&F13V.update();window.F13C&&F13C.update()},0);
  if(S.err){app.innerHTML=`<h2>خطأ</h2><div class="card warn">${esc(S.err)}</div>`;return}
  if(!S.uid){app.innerHTML=`<div class="center hint">جاري الاتصال...</div>`;return}
  if(!S.code||!S.room){

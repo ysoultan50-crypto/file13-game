@@ -257,3 +257,21 @@ body.hasbar #app{padding-bottom:104px}
 .vmute{min-height:32px;border-radius:8px;border:1px solid #a33;background:#2a1216;color:#ffb4b4;font-size:12px;padding:0 8px}
 body.hasbar #vdock{bottom:84px}
 #foot{padding-bottom:84px}
+/* voice v3 + chat */
+.vbtn.priv{background:#3b1d5a;border-color:#a06be0}
+.vnote.vpriv{border-color:#a06be0}
+.vset{background:#0b0f18ee;border:1px solid #2a3350;border-radius:12px;padding:8px 10px;margin-bottom:6px;font-size:13px}
+.vset input,.vvol{width:100%;accent-color:#d33}
+.vvol{width:70px;flex:none;margin:0 6px}
+#cdock{position:fixed;bottom:12px;right:8px;z-index:70;direction:rtl;display:flex;flex-direction:column-reverse;align-items:flex-end;max-width:min(92vw,340px)}
+body.hasbar #cdock{bottom:84px}
+.cbtn{position:relative;min-width:44px;min-height:44px;border-radius:12px;border:1px solid #333c52;background:#10131a;color:#e9e6df;font-size:20px;cursor:pointer}
+.cdot{position:absolute;top:-6px;right:-6px;background:#d33;color:#fff;border-radius:10px;font-size:11px;font-style:normal;padding:1px 6px}
+.cpanel{width:min(92vw,340px);background:#0b0f18f5;border:1px solid #2a3350;border-radius:14px;margin-bottom:6px;padding:8px;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+.cpanel.cm{border-color:#a06be0}
+.ctabs{display:flex;gap:6px;margin-bottom:6px}.ctabs button{flex:1;border:1px solid #333c52;background:#10131a;color:#e9e6df;border-radius:10px;padding:8px 4px;font-size:13px;cursor:pointer}.ctabs button.on{background:#2a3350}.ctabs button:last-child{flex:none}
+.clist{max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-bottom:6px;font-size:14px}
+.cmsg{background:#161b27;border-radius:10px;padding:6px 8px;word-break:break-word}.cmsg.me{background:#22304d}.cmsg b{color:#f0b429}
+.crow{display:flex;gap:6px}.crow input{flex:1;min-width:0;border-radius:10px;border:1px solid #333c52;background:#10131a;color:#e9e6df;padding:8px;font-size:16px}
+.vask{background:#0b0f18f5;border:1px solid #d33;border-radius:14px;padding:12px;margin-bottom:6px;font-size:14px;line-height:1.6}
+.vask p{margin:6px 0 10px}.vask .btn{display:block;width:100%;font-size:18px;padding:14px;margin-top:8px}
