@@ -4,7 +4,7 @@
 
 ## Asset and license log
 
-All visuals are original work made for this project. No third-party images, audio, fonts, icons or code assets are bundled.
+All game visuals are original work made for this project, except the cover artwork and app icon documented under Artwork provenance below. No other third-party images, audio, fonts, icons or code assets are bundled.
 
 | Item | Source | License |
 |---|---|---|
@@ -14,3 +14,8 @@ All visuals are original work made for this project. No third-party images, audi
 | Backend | Supabase (user's own project) | Service terms |
 
 Copyright 2026 Yousef Soultan.
+
+## Artwork provenance
+
+- `16-f13-cover.jpg`, `17-f13-og.jpg`: original artwork supplied by the game owner (Yousef Soultan), 2026-12-01. Used for the splash screen, cover and share preview.
+- `12-f13-icon-512.png`, `13-f13-icon-192.png`, `14-f13-touch-icon.png`, `15-f13-icon-maskable.png`: app icon generated with Google Gemini (owner's account) on 2026-12-01. Prompt: a square noir app icon for "الجاني بينكم" (noir fedora detective silhouette, red rim light, hand tipping the brim, dark navy/deep red, gold accents, faint fingerprint and red-string evidence board, one bold centered focal shape, readable at small size, no text, safe margins for a maskable crop), then a standalone full-bleed 1024x1024 render of the chosen concept.
