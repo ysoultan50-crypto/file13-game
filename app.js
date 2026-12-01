@@ -7,21 +7,22 @@ const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storage:window.localStorage,
 const app=document.getElementById("app");
 const S={uid:null,name:localStorage.getItem("f13name")||"",female:localStorage.getItem("f13g")==="f",code:localStorage.getItem("f13room")||"",room:null,players:[],card:null,truth:null,votes:[],myVote:null,err:"",busy:false,confirmExit:false,showCard:false,showTruth:false,showProfiles:false,cardCase:null,showSnd:false};
 const say=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)};
-const SND={on:localStorage.getItem("f13snd")!=="0",ui:localStorage.getItem("f13sndui")!=="0",amb:localStorage.getItem("f13sndamb")!=="0"};
-const saveSnd=()=>{localStorage.setItem("f13snd",SND.on?"1":"0");localStorage.setItem("f13sndui",SND.ui?"1":"0");localStorage.setItem("f13sndamb",SND.amb?"1":"0")};
+const SND={on:localStorage.getItem("f13snd")!=="0",ui:localStorage.getItem("f13sndui")!=="0",amb:localStorage.getItem("f13sndamb")!=="0",uiVol:(()=>{const v=parseFloat(localStorage.getItem("f13snduivol"));return isNaN(v)?1:Math.min(1,Math.max(0,v))})(),ambVol:(()=>{const v=parseFloat(localStorage.getItem("f13sndambvol"));return isNaN(v)?1:Math.min(1,Math.max(0,v))})()};
+const saveSnd=()=>{localStorage.setItem("f13snd",SND.on?"1":"0");localStorage.setItem("f13sndui",SND.ui?"1":"0");localStorage.setItem("f13sndamb",SND.amb?"1":"0");localStorage.setItem("f13snduivol",String(SND.uiVol));localStorage.setItem("f13sndambvol",String(SND.ambVol))};
 // ---------- الأصوات (WebAudio، من غير أي ملفات) ----------
-const SFX=(()=>{let ac=null,noiseBuf=null,master=null,an=null,anBuf=null;
+const SFX=(()=>{let ac=null,noiseBuf=null,master=null,uiG=null,an=null,anBuf=null;
  let amb={type:null,nodes:null,gain:null,base:.03},wantAmb=null;
  const ctx=()=>{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;try{ac=new C()}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
- const bus=()=>{const a=ctx();if(!a)return null;if(!master){master=a.createGain();master.gain.value=.9;master.connect(a.destination);an=a.createAnalyser();an.fftSize=1024;master.connect(an);anBuf=new Float32Array(an.fftSize)}return master};
+ const bus=()=>{const a=ctx();if(!a)return null;if(!master){master=a.createGain();master.gain.value=.9;master.connect(a.destination);uiG=a.createGain();uiG.gain.value=SND.uiVol;uiG.connect(master);an=a.createAnalyser();an.fftSize=1024;master.connect(an);anBuf=new Float32Array(an.fftSize)}uiG.gain.value=SND.uiVol;return master};
+ const vol=()=>{if(uiG&&ac)uiG.gain.setTargetAtTime(SND.uiVol,ac.currentTime,.05);if(amb.gain&&ac){amb.base=.03*SND.ambVol;amb.gain.gain.setTargetAtTime(amb.base,ac.currentTime,.15)}};
  const level=()=>{if(!an)return 0;an.getFloatTimeDomainData(anBuf);let sum=0;for(let i=0;i<anBuf.length;i++)sum+=anBuf[i]*anBuf[i];return Math.sqrt(sum/anBuf.length)};
- const tone=(f,dur,type,gain,when,slideTo)=>{if(!SND.on||!SND.ui)return;const a=ctx();const out=bus();if(!a||!out)return;if(!a)return;const t=a.currentTime+(when||0);const o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(gain||.06,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.03)};
+ const tone=(f,dur,type,gain,when,slideTo)=>{if(!SND.on||!SND.ui)return;const a=ctx();const out=bus();if(!a||!out)return;if(!a)return;const t=a.currentTime+(when||0);const o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(gain||.06,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(uiG||out);o.start(t);o.stop(t+dur+.03)};
  const PRESET={theft:{bp:820,drone:110,lfo:.08},blackmail:{bp:600,drone:98,lfo:.12},sabotage:{bp:1250,drone:140,lfo:.2},horror:{bp:400,drone:70,lfo:.05},murder:{bp:500,drone:82,lfo:.07},noir:{bp:700,drone:96,lfo:.06}};
  const noise=()=>{const a=ctx();if(!a)return null;if(!noiseBuf){noiseBuf=a.createBuffer(1,a.sampleRate*2,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}return noiseBuf};
  const stopAmb=()=>{if(!amb.nodes)return;const a=ctx();if(a&&amb.gain){amb.gain.gain.cancelScheduledValues(a.currentTime);amb.gain.gain.setTargetAtTime(.0001,a.currentTime,.15)}const nd=amb.nodes;setTimeout(()=>{nd.forEach(n=>{try{n.stop&&n.stop()}catch(e){}try{n.disconnect&&n.disconnect()}catch(e){}})},600);amb.nodes=null;amb.gain=null;amb.type=null};
  const startAmb=()=>{if(!SND.on||!SND.amb)return;const a=ctx();if(!a||!wantAmb)return;if(amb.type===wantAmb)return;stopAmb();
   const pr=PRESET[wantAmb]||PRESET.noir;
-  const g=a.createGain();g.gain.setValueAtTime(.0001,a.currentTime);g.gain.setTargetAtTime(amb.base,a.currentTime,1.2);g.connect(a.destination);
+  const g=a.createGain();amb.base=.03*SND.ambVol;g.gain.setValueAtTime(.0001,a.currentTime);g.gain.setTargetAtTime(amb.base,a.currentTime,1.2);g.connect(a.destination);
   const src=a.createBufferSource();src.buffer=noise();src.loop=true;
   const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=pr.bp;bp.Q.value=.8;
   const ng=a.createGain();ng.gain.value=.55;
@@ -33,7 +34,7 @@ const SFX=(()=>{let ac=null,noiseBuf=null,master=null,an=null,anBuf=null;
   const lg=a.createGain();lg.gain.value=.18;
   lfo.connect(lg);lg.connect(dg.gain);
   src.start();dr.start();lfo.start();
-  amb={type:wantAmb,nodes:[src,dr,lfo],gain:g,base:.03};
+  amb={type:wantAmb,nodes:[src,dr,lfo],gain:g,base:.03*SND.ambVol};
  };
  return {
   unlock(){ctx()},
@@ -48,6 +49,7 @@ const SFX=(()=>{let ac=null,noiseBuf=null,master=null,an=null,anBuf=null;
   ambStop(){wantAmb=null;stopAmb()},
   resumeAmb(){if(wantAmb)startAmb()},
   level(){return level()},
+  vol(){vol()},vols(){return{ui:uiG?uiG.gain.value:null,amb:amb&&amb.gain?amb.gain.gain.value:null,base:amb?amb.base:null}},
   state(){return ac?ac.state:'none'}
  }})();
 let sfxArmed=false;
@@ -208,6 +210,7 @@ const A={
  async again(){if(!isHost())return;await sb.from("rooms").update({status:"lobby",pub:{level:pub().level||'medium',mafia:pub().mafia||1,mafiaKnow:pub().mafiaKnow!==false}}).eq("code",S.code);await sb.from("votes").delete().eq("room",S.code);S.card=null;S.truth=null;S.myVote=null;S.votes=[];S.showCard=false;refresh(true)},
  toggle(k){S[k]=!S[k];draw()},
  sndSheet(){S.showSnd=!S.showSnd;draw()},
+ sndVol(k,v){const val=Math.min(100,Math.max(0,parseInt(v||'0',10)||0))/100;SND[k+'Vol']=val;saveSnd();SFX.vol();const lab=document.getElementById('vol_'+k);if(lab)lab.textContent=Math.round(val*100)+'%'}, 
  sndKey(k){SND[k]=!SND[k];saveSnd();if(!SND.on||!SND.amb)SFX.ambStop();else if(S.room&&pub().crime&&S.room.status!=="lobby"&&pub().phase!=="end")SFX.amb(pub().crime);draw()},
  muteAll(){SND.on=!SND.on;saveSnd();if(!SND.on)SFX.ambStop();else if(S.room&&pub().crime&&S.room.status!=="lobby"&&pub().phase!=="end")SFX.amb(pub().crime);draw()}
 };
@@ -216,7 +219,9 @@ window.F13=A;A.sfx=SFX;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.classList.contains('novoice'))SFX.tap()},true);
 const muteBtn=()=>`<button class="btn alt sndbtn" onclick="F13.sndSheet()" aria-label="إعدادات الصوت">${SND.on?"🔊":"🔇"}</button>`;
 function head(t){const ex=isHost()?(S.confirmExit?`<div class="card warn">تقفل الغرفة وكل اللاعبين يرجعوا للقائمة الرئيسية؟ <button class="btn red" onclick="F13.exitRoom()">أيوه، اقفل الغرفة</button><button class="btn alt" onclick="F13.cancelExit()">لأ</button></div>`:`<button class="btn alt" id="exitbtn" onclick="F13.exitRoom()">🚪 خروج وإنهاء الغرفة للجميع</button>`):`<button class="btn alt" id="exitbtn" onclick="F13.leave()">🚪 خروج للقائمة</button>`;return ex+muteBtn()+(S.showSnd?sndSheetHTML(true):"")+`<div class="tag">غرفة <b>${esc(S.code)}</b> · ${esc(S.name)}${isHost()?' · 👑 صاحب الغرفة':''}</div>`+((S.room&&S.room.status!=="lobby"&&pub().phase!=="end")?roundRail(pub()):"")+`<h2>${t}</h2>`}
-function sndSheetHTML(close){return `<div class="card sndcard"><div class="sndhead"><b>الصوت</b>${close?`<button class="btn alt sndclose" onclick="F13.sndSheet()">إغلاق</button>`:""}</div><div class="sndrow"><button class="btn ${SND.ui?"":"alt"}" onclick="F13.sndKey('ui')">أصوات الواجهة: ${SND.ui?"شغالة":"مقفولة"}</button><button class="btn ${SND.amb?"":"alt"}" onclick="F13.sndKey('amb')">الخلفية الصوتية: ${SND.amb?"شغالة":"مقفولة"}</button><button class="btn ${SND.on?"":"red"}" onclick="F13.muteAll()">${SND.on?"🔊 الصوت شغال":"🔇 الصوت مقفول"}</button></div><div class="hint">الاختيار بيتحفظ على الجهاز ده لوحده.</div></div>`}
+function volRow(k,label){const v=Math.round(SND[k+"Vol"]*100);return `<label class="volrow"><span class="volLab"><span>${label}</span><b id="vol_${k}">${v}%</b></span><input class="vol" type="range" min="0" max="100" step="5" value="${v}" aria-label="${label}" oninput="F13.sndVol('${k}',this.value)"></label>`}
+function sndCardHTML(close){return `<div class="card sndcard"><div class="sndhead"><b>الصوت</b>${close?`<button class="btn alt sndclose" onclick="F13.sndSheet()">إغلاق</button>`:""}</div><div class="sndrow"><button class="btn ${SND.ui?"":"alt"}" onclick="F13.sndKey('ui')">أصوات الواجهة: ${SND.ui?"شغالة":"مقفولة"}</button>${volRow("ui","مستوى أصوات الواجهة")}<button class="btn ${SND.amb?"":"alt"}" onclick="F13.sndKey('amb')">الخلفية الصوتية: ${SND.amb?"شغالة":"مقفولة"}</button>${volRow("amb","مستوى الخلفية الصوتية")}<button class="btn ${SND.on?"":"red"}" onclick="F13.muteAll()">${SND.on?"🔊 الصوت شغال":"🔇 الصوت مقفول"}</button></div><div class="hint">الاختيار والمستويات بيتحفظوا على الجهاز ده لوحده.</div></div>`}
+function sndSheetHTML(close){return sndCardHTML(close)}
 function roundRail(p){const total=Math.max(1,p.total||6),n=Math.min(total,(p.round||0)+1);
  return `<div class="rail"><span class="railLabel">الجولة ${n} من ${total}</span><span class="dots">${Array.from({length:total},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join("")}</span></div>`}
 function myCard(){
@@ -261,7 +266,7 @@ function draw(){
 <div class="card">${S.players.map(x=>`<div>${x.uid===S.room.host_uid?'👑 ':'🙂 '}${esc(x.name)}</div>`).join("")}</div><div class="hint">${S.players.length} لاعب (من 4 ل 20). كل اللاعبين مشتبهين، وواحد منهم بس هو المافيوزي.</div>`+
   (isHost()?`<div class="card">عدد المافيوزي:<div class="row"><button class="btn ${mf===1?'':'alt'}" onclick="F13.setMafia(1)">1</button><button class="btn ${mf===2?'':'alt'}" ${S.players.length<7?'disabled':''} onclick="F13.setMafia(2)">2 (من 7 لاعبين)</button></div></div>`+
    (mf===2?`<div class="card">المافيوزيين يعرفوا بعض؟<div class="row"><button class="btn ${kn?'':'alt'}" onclick="F13.setKnow(true)">أيوه، يعرفوا بعض</button><button class="btn ${kn?'alt':''}" onclick="F13.setKnow(false)">لأ، كل واحد لوحده</button></div></div>`:"")+
-   `<div class="card">مستوى الصعوبة:<div class="row">${[['easy','سهل'],['medium','متوسط'],['hard','صعب']].map(x=>`<button class="btn ${lvl===x[0]?'':'alt'}" onclick="F13.setLevel('${x[0]}')">${x[1]}</button>`).join('')}</div><div class="hint">سهل: أدلة أوضح. صعب: أدلة بتشير لناس كتير والتشويش أكتر (بس الحل ليه دايمًا إجابة واحدة).</div></div><div class="card sndcard"><b>الصوت</b><div class="sndrow"><button class="btn ${SND.ui?"":"alt"}" onclick="F13.sndKey('ui')">أصوات الواجهة: ${SND.ui?"شغالة":"مقفولة"}</button><button class="btn ${SND.amb?"":"alt"}" onclick="F13.sndKey('amb')">الخلفية الصوتية: ${SND.amb?"شغالة":"مقفولة"}</button><button class="btn ${SND.on?"":"red"}" onclick="F13.muteAll()">${SND.on?"🔊 الصوت شغال":"🔇 الصوت مقفول"}</button></div><div class="hint">الاختيار بيتحفظ على الجهاز ده لوحده.</div></div>`+
+   `<div class="card">مستوى الصعوبة:<div class="row">${[['easy','سهل'],['medium','متوسط'],['hard','صعب']].map(x=>`<button class="btn ${lvl===x[0]?'':'alt'}" onclick="F13.setLevel('${x[0]}')">${x[1]}</button>`).join('')}</div><div class="hint">سهل: أدلة أوضح. صعب: أدلة بتشير لناس كتير والتشويش أكتر (بس الحل ليه دايمًا إجابة واحدة).</div></div>`+sndCardHTML(false)+``+
    `<button class="btn red" ${S.players.length<MINP||S.players.length>MAXP?'disabled':''} onclick="F13.start()">ابدأ القضية 🔎</button>`:`<div class="hint center">المستوى: ${LVN[lvl]} · المافيوزي: ${mf}${mf===2?(kn?' (يعرفوا بعض)':' (مش عارفين بعض)'):''}</div><div class="hint center">مستنيين صاحب الغرفة يبدأ...</div>`)+
   `<button class="btn alt" onclick="F13.leave()">خروج</button>`
  }else if(p.phase==="play"||p.phase==="result"||p.phase==="brief"){
