@@ -157,3 +157,13 @@ input.vol::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:
 .barstat.on{color:#7ee0a5;font-weight:700}
 .barstat .hint{font-size:13px;display:block;margin-top:2px;color:#8d97ad}
 body.hasbar #app{padding-bottom:104px}
+
+/* vote cards */
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 4px}
+.vcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:112px;padding:14px 8px;border-radius:14px;border:1px solid #333c52;background:#141a2b;color:#e9e6df;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.vcard:active{transform:scale(.97)}
+.vcard.sel{border-color:#f2c14e;background:#1d2438;box-shadow:0 0 0 1px #f2c14e inset,0 4px 14px rgba(242,193,78,.15)}
+.vface{font-size:26px;line-height:1}
+.vname{font-size:18px;font-weight:700}
+.vact{font-size:14px;color:#9fb0d0}
+.vcard.sel .vact{color:#7ee0a5;font-weight:700}
