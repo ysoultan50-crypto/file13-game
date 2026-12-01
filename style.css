@@ -185,3 +185,8 @@ body.hasbar #app{padding-bottom:104px}
 .voteprog{text-align:center;font-size:15px;color:#9aa0ad;margin:10px 0 2px;font-weight:700}
 .voteprog b{color:#f2c14e;font-size:17px}
 .voteprog.done{color:#7ee2a0}
+
+#splash{position:fixed;inset:0;background:#07080c;z-index:999;display:flex;align-items:center;justify-content:center;animation:splashHide .7s ease 1.4s forwards}
+#splash img{width:100%;height:100%;object-fit:cover;animation:splashIn 2.1s ease forwards}
+@keyframes splashHide{to{opacity:0;visibility:hidden}}
+@keyframes splashIn{from{transform:scale(1.06);opacity:.35}to{transform:scale(1);opacity:1}}
