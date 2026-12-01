@@ -309,7 +309,7 @@ function draw(){
   if(jury)h+=`<div class="hint">لو حصل تعادل في تصويت النهاية، محدش بيخرج في الجولة دي، والجولة الجاية فيها تصويت جديد. مفيش فوز بالتعادل.</div><div class="hint">آخر اتنين: ${al.map(pname).map(esc).join(" و ")}. اللي خرجوا من اللعبة بس هما اللي يصوّتوا، ما عدا المافيوزي اللي خرج.</div>`;
   if(!me){const fin=al.includes(S.uid),outd=(p.out||[]).includes(S.uid);
    h+=`<div class="card">${jury&&fin?"إنت من آخر اتنين، القرار في إيد اللي برا.":jury&&outd?"إنت خرجت كمان، والمافيوزي اللي خرج مش بيصوّت في تصويت النهاية. اتفرج.":"إنت خارج اللعبة. اتفرج."}</div>`}
-  else h+=`<div class="hint">صوتك سري. اختار الأكتر شكًا. صوت واحد محسوب، وتقدر تغيّره لحد ما النتيجة تتعلن.</div><div class="card">${al.filter(u=>u!==S.uid).map(u=>`<div class="vote"><span>${esc(pname(u))}</span><button class="btn ${S.myVote===u?'':'alt'}" onclick="F13.vote('${u}')">${S.myVote===u?'✔ صوتك':'صوّت'}</button></div>`).join("<hr>")}</div>`;
+  else h+=`<div class="hint">صوتك سري. اختار الأكتر شكًا وثبّت صوتك عليه. صوت واحد محسوب، وتقدر تغيّره لحد ما النتيجة تتعلن.</div><div class="vgrid">${al.filter(u=>u!==S.uid).map(u=>{const sel=S.myVote===u;return `<button class="vcard${sel?' sel':''}" onclick="F13.vote('${u}')"><span class="vface">${sel?'📌':'🕵️'}</span><span class="vname">${esc(pname(u))}</span><span class="vact">${sel?'✔ صوتك مثبّت':'ثبّت صوتك'}</span></button>`}).join("")}</div>`;
   if(isHost())h+=`<div class="card">وصلت ${S.votes.length} صوت<div class="hint">عدد اللي ليهم حق التصويت: ${el(p).length}</div></div><button class="btn red" onclick="F13.tally()">🛑 اقفل التصويت وأعلن النتيجة</button>`;
   h+=openHTML(p)+cluesHTML(p)
  }else if(p.phase==="end"){
